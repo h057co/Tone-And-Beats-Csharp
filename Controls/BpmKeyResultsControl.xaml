@@ -72,7 +72,7 @@
                        Text="{Binding BpmDisplayText}" FontSize="32" FontWeight="Bold"
                        HorizontalAlignment="Center" TextAlignment="Center"
                        MouseLeftButtonDown="BpmText_LeftClick" Cursor="Hand"
-                       ToolTip="Click: ×2 → ÷2 → reset">
+                       ToolTip="Click para intercambiar con el BPM alternativo">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{DynamicResource TitleBrush}"/>
