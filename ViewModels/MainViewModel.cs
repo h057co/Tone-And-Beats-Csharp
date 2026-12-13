@@ -621,12 +621,14 @@ public class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Aplica el volumen elegido por el usuario: 0 en silencio y a la mitad (-6 dB) mientras suena la escala.
+    /// Aplica a la pista y al tono de la escala el volumen elegido por el usuario (0 en silencio).
+    /// Mientras suena la escala, la pista baja a la mitad (-6 dB).
     /// </summary>
     private void ApplyPlaybackVolume()
     {
         float volume = _isMuted ? 0f : _playbackVolume;
         _playbackController.SetVolume(_isPlayingScale ? volume * 0.5f : volume);
+        _toneGeneratorService.SetVolume(volume * ScaleToneLevel);
     }
 
     public RelayCommand ToggleKeyboardCommand => _toggleKeyboardCommand ??= new RelayCommand(() => IsKeyboardOverlayVisible = !IsKeyboardOverlayVisible);
@@ -745,6 +747,7 @@ public class MainViewModel : ViewModelBase
     // ==========================================
     // GUI / UX: Playback Volume Control & Mute
     // ==========================================
+    private const float ScaleToneLevel = 0.25f; // nivel del tono con el volumen al 100 %
     private float _playbackVolume = 1.0f;
     private bool _isMuted = false;
     private float _preMuteVolume = 1.0f;

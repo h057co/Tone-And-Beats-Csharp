@@ -19,6 +19,7 @@ public class MainViewModelTests : IDisposable
     private readonly FakeOrchestrator _orchestrator = new();
     private readonly FakeMessageBox _messageBox = new();
     private readonly FakePlayback _playback = new();
+    private readonly FakeToneGenerator _tone = new();
     private readonly MainViewModel _vm;
 
     public MainViewModelTests()
@@ -29,7 +30,7 @@ public class MainViewModelTests : IDisposable
         }
 
         _vm = new MainViewModel(_playback, new FakeFilePicker(), _messageBox, _orchestrator,
-            new FakeToneGenerator(), new FakeDependencies(), new FakeUpdates(), new KeyDisplayService(), new FakeLogger());
+            _tone, new FakeDependencies(), new FakeUpdates(), new KeyDisplayService(), new FakeLogger());
     }
 
     public void Dispose() => File.Delete(_wav);
@@ -275,6 +276,21 @@ public class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ElVolumenDeLaApp_TambienAfectaAlTonoDeLaEscala()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.PlayScaleCommand.Execute(null);
+        Assert.Equal(0.25f, _tone.Volume, 3); // al 100 %, el nivel propio del tono, sin atenuar
+
+        _vm.PlaybackVolume = 0.4f;
+        Assert.Equal(0.1f, _tone.Volume, 3);
+        _vm.ToggleMuteCommand.Execute(null);
+        Assert.Equal(0f, _tone.Volume);
+        _vm.ToggleMuteCommand.Execute(null);
+        Assert.Equal(0.1f, _tone.Volume, 3);
+    }
+
+    [Fact]
     public async Task EscalaEnSilencio_SigueEnSilencio()
     {
         await LoadAndAnalyzeAsync();
@@ -381,7 +397,8 @@ public class MainViewModelTests : IDisposable
         public void Start(double frequency) { }
         public void Stop() { }
         public void SetFrequency(double frequency) { }
-        public void SetVolume(float volume) { }
+        public float Volume { get; private set; } = 0.25f;
+        public void SetVolume(float volume) => Volume = volume;
         public void StartScalePlayback(double bpm, bool[] scaleNotes, int tonicIndex) { }
         public void UpdateBpm(double bpm) { }
         public void StopScalePlayback() { }

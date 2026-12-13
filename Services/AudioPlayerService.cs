@@ -1,5 +1,6 @@
 using System.IO;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using AudioAnalyzer.Interfaces;
 using AudioAnalyzer.Models;
 using MediaInfo;
@@ -10,7 +11,16 @@ public class AudioPlayerService : IAudioPlayerService
 {
     private IWavePlayer? _waveOut;
     private WaveStream? _audioFile;
+    private VolumeSampleProvider? _gain;
+    private float _volume = 1f;
     private bool _disposed;
+    private readonly Func<ISampleProvider, IWavePlayer> _createPlayer;
+
+    /// <param name="createPlayer">Crea la salida de audio ya inicializada; por defecto, el dispositivo del sistema.</param>
+    public AudioPlayerService(Func<ISampleProvider, IWavePlayer>? createPlayer = null)
+    {
+        _createPlayer = createPlayer ?? CreateSystemPlayer;
+    }
 
     public event EventHandler<PlaybackState>? PlaybackStateChanged;
 
@@ -34,34 +44,37 @@ public class AudioPlayerService : IAudioPlayerService
 
         try
         {
-            var (_, waveStream) = AudioReaderFactory.CreateReader(filePath);
+            var (sampleProvider, waveStream) = AudioReaderFactory.CreateReader(filePath);
             _audioFile = waveStream;
 
-            IWavePlayer player;
-            try
-            {
-                // Try modern WasapiOut in Shared mode first for ultra-low latency & clean digital output
-                var wasapi = new WasapiOut(NAudio.CoreAudioApi.AudioClientShareMode.Shared, 100);
-                wasapi.Init(_audioFile);
-                player = wasapi;
-                LoggerService.Log($"AudioPlayerService - Initialized WasapiOut (Shared, low latency) for: {filePath}");
-            }
-            catch (Exception wasapiEx)
-            {
-                // Fallback seamlessly to WaveOutEvent for legacy drivers, unusual sample rates, or exotic devices
-                LoggerService.Log($"AudioPlayerService - WasapiOut fallback ({wasapiEx.Message}), using WaveOutEvent for broad compatibility");
-                var waveOut = new WaveOutEvent();
-                waveOut.Init(_audioFile);
-                player = waveOut;
-            }
-
-            _waveOut = player;
+            _gain = new VolumeSampleProvider(sampleProvider) { Volume = _volume };
+            _waveOut = _createPlayer(_gain);
             _waveOut.PlaybackStopped += OnPlaybackStopped;
             CurrentFile = filePath;
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException($"Cannot load audio file: {ex.Message}", ex);
+        }
+    }
+
+    private static IWavePlayer CreateSystemPlayer(ISampleProvider source)
+    {
+        try
+        {
+            // Try modern WasapiOut in Shared mode first for ultra-low latency & clean digital output
+            var wasapi = new WasapiOut(NAudio.CoreAudioApi.AudioClientShareMode.Shared, 100);
+            wasapi.Init(source);
+            LoggerService.Log("AudioPlayerService - Initialized WasapiOut (Shared, low latency)");
+            return wasapi;
+        }
+        catch (Exception wasapiEx)
+        {
+            // Fallback seamlessly to WaveOutEvent for legacy drivers, unusual sample rates, or exotic devices
+            LoggerService.Log($"AudioPlayerService - WasapiOut fallback ({wasapiEx.Message}), using WaveOutEvent for broad compatibility");
+            var waveOut = new WaveOutEvent();
+            waveOut.Init(source);
+            return waveOut;
         }
     }
 
@@ -98,11 +111,15 @@ public class AudioPlayerService : IAudioPlayerService
         }
     }
 
+    /// <summary>
+    /// Ajusta la ganancia de la pista. No se usa IWavePlayer.Volume: en WasapiOut es el volumen maestro de Windows.
+    /// </summary>
     public void SetVolume(float volume)
     {
-        if (_waveOut != null)
+        _volume = Math.Clamp(volume, 0f, 1f);
+        if (_gain != null)
         {
-            _waveOut.Volume = Math.Clamp(volume, 0f, 1f);
+            _gain.Volume = _volume;
         }
     }
 
@@ -192,6 +209,7 @@ public class AudioPlayerService : IAudioPlayerService
         
         _audioFile?.Dispose();
         _audioFile = null;
+        _gain = null;
     }
 
     public void Dispose()
