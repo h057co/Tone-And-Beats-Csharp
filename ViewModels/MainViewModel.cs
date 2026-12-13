@@ -462,7 +462,7 @@ public class MainViewModel : ViewModelBase
         {
             if (_loudnessResult == null) return "None";
             if (_loudnessResult.HasError) return "Error";
-            if (_loudnessResult.TruePeak == 0) return "None";
+            if (!_loudnessResult.HasTruePeak) return "None";
 
             if (_loudnessResult.TruePeak >= 0)
                 return "Danger";   // Clipping
@@ -1194,7 +1194,7 @@ public class MainViewModel : ViewModelBase
             AnalysisProgress = 100;
             AnalysisStageText = ">_ ANALYSIS COMPLETE";
             HasAnalysisResults = true;
-            HeadroomText = $"{report.Loudness.TruePeak:F1} dB";
+            HeadroomText = report.Loudness.HeadroomDisplay;
             StatusText = "¡Análisis completo!";
             _logger.Log("ExecuteAnalyze - Analisis completo");
         }

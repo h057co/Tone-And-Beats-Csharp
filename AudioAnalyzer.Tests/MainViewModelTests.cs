@@ -177,6 +177,35 @@ public class MainViewModelTests : IDisposable
         Assert.Contains(nameof(MainViewModel.IsRelativeModeActive), notified);
     }
 
+    [Theory]
+    [InlineData(0.0, "Danger", 0.0)]
+    [InlineData(-3.1, "Good", 3.1)]
+    [InlineData(0.5, "Danger", -0.5)]
+    public async Task PicoYHeadroom_SeMuestranConSuValorReal(double truePeak, string level, double headroom)
+    {
+        _orchestrator.Result = () =>
+        {
+            var report = FullReport();
+            report.Loudness.TruePeak = truePeak;
+            return report;
+        };
+        _vm.LoadAudioFile(_wav);
+        await AnalyzeAsync();
+
+        Assert.Equal(truePeak.ToString("F1"), _vm.LoudnessTruePeakDisplay);
+        Assert.Equal(level, _vm.LoudnessTruePeakLevel);
+        Assert.Equal($"{headroom:F1} dB", _vm.HeadroomText);
+    }
+
+    [Fact]
+    public void Loudness_SinMedicion_SigueMostrandoGuiones()
+    {
+        var sinMedir = new LoudnessResult();
+        Assert.Equal("--", sinMedir.TruePeakDisplay);
+        Assert.Equal("--", sinMedir.HeadroomDisplay);
+        Assert.Equal("ERR", new LoudnessResult { HasError = true }.TruePeakDisplay);
+    }
+
     private class FakeOrchestrator : IAnalysisOrchestrator
     {
         public Func<AudioAnalysisReport> Result { get; set; } = () => new AudioAnalysisReport();

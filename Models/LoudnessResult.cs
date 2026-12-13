@@ -38,5 +38,19 @@ public class LoudnessResult
     /// </summary>
     public string LraDisplay => !HasError && LoudnessRange > 0 && LoudnessRange < 50 ? $"{LoudnessRange:F1} LU" : (HasError ? "ERR" : "--");
 
-    public string TruePeakDisplay => !HasError && TruePeak != 0 ? $"{TruePeak:F1} dBFS" : (HasError ? "ERR" : "--");
+    /// <summary>
+    /// 0.0 dBFS es una medida real; solo cuenta como "sin medir" si tampoco hay LUFS válido.
+    /// </summary>
+    public bool HasTruePeak => !HasError && (TruePeak != 0 || IsValid);
+
+    // La unidad (dBFS) ya está en la etiqueta de la vista
+    public string TruePeakDisplay => HasTruePeak ? $"{Normalize(TruePeak):F1}" : (HasError ? "ERR" : "--");
+
+    /// <summary>
+    /// Margen hasta 0 dBFS: el opuesto del true peak (negativo si hay clipping).
+    /// </summary>
+    public string HeadroomDisplay => HasTruePeak ? $"{Normalize(-TruePeak):F1} dB" : "--";
+
+    // Redondea y evita mostrar "-0.0"
+    private static double Normalize(double value) => Math.Round(value, 1) + 0.0;
 }
