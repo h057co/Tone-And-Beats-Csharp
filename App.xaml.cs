@@ -16,6 +16,11 @@ public partial class App : Application
 
     public App()
     {
+        // Global exception handlers to prevent crashes and ensure clean diagnostic logs
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
         AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
         {
             if (args.Name.StartsWith("ToneAndBeatsByHostility,"))
@@ -32,10 +37,16 @@ public partial class App : Application
 
     private void ConfigureServices(IServiceCollection services)
     {
+        // HTTP Client Factory
+        services.AddHttpClient();
+
         // Core services
         services.AddSingleton<IDependencyService, DependencyService>();
         services.AddSingleton<EssentiaWrapper>();
         services.AddSingleton<ILoggerService, LoggerService>();
+        services.AddSingleton<StorageService>();
+        services.AddSingleton<AudioDataProvider>();
+        services.AddSingleton<MetadataWriter>();
         services.AddSingleton<IAudioPlayerService, AudioPlayerService>();
         services.AddSingleton<IBpmDetectorService, BpmDetector>();
         services.AddSingleton<IKeyDetector, KeyDetector>();
@@ -70,15 +81,21 @@ public partial class App : Application
         mainWindow.DataContext = viewModel;
         mainWindow.Show();
 
-        // Perform background update check
+        // Perform background update check safely
         var updateService = _serviceProvider.GetRequiredService<IUpdateService>();
         Task.Run(async () =>
         {
-            var update = await updateService.CheckForUpdatesAsync();
-            if (update != null)
+            try
             {
-                LoggerService.Log($"[Updater] New version available: {update.Version}");
-                // In a future phase, we could show a banner in MainWindow here
+                var update = await updateService.CheckForUpdatesAsync();
+                if (update != null)
+                {
+                    LoggerService.Log($"[Updater] New version available: {update.Version}");
+                }
+            }
+            catch (Exception ex)
+            {
+                LoggerService.Log($"[Updater] Background update check error: {ex.Message}");
             }
         });
 
@@ -88,6 +105,29 @@ public partial class App : Application
         // Setup position timer for playback sync
         SetupPositionTimer(viewModel);
         _positionTimer?.Start();
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        LoggerService.Log($"[FATAL UI ERROR] {e.Exception.Message}\n{e.Exception.StackTrace}");
+        MessageBox.Show(
+            $"Ocurrió un error inesperado en la interfaz:\n\n{e.Exception.Message}",
+            "Tone & Beats - Error Inesperado",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    private void OnAppDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        var ex = e.ExceptionObject as Exception;
+        LoggerService.Log($"[FATAL DOMAIN ERROR] {ex?.Message}\n{ex?.StackTrace}");
+    }
+
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        LoggerService.Log($"[UNOBSERVED TASK ERROR] {e.Exception.Message}\n{e.Exception.StackTrace}");
+        e.SetObserved();
     }
 
     private void SetupPositionTimer(MainViewModel viewModel)

@@ -4,8 +4,8 @@
 [Setup]
 AppId={{E1D4D7A1-807B-465F-912E-CE73B604313B}}
 AppName=Tone & Beats
-AppVersion=1.2.0
-AppVerName=Tone & Beats v1.2.0
+AppVersion=1.3.0
+AppVerName=Tone & Beats v1.3.0
 AppPublisher=Hostility Music
 AppPublisherURL=https://www.hostilitymusic.com
 AppSupportURL=https://www.hostilitymusic.com
@@ -21,7 +21,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=installer
-OutputBaseFilename=ToneAndBeats_Setup_v1.2.0
+OutputBaseFilename=ToneAndBeats_Setup_v1.3.0
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"

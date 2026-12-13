@@ -14,9 +14,11 @@ public class DependencyService : IDependencyService
     private readonly string _baseDir;
     private readonly string _ffmpegDir;
     private readonly string _essentiaDir;
+    private readonly IHttpClientFactory? _httpClientFactory;
 
-    public DependencyService()
+    public DependencyService(IHttpClientFactory? httpClientFactory = null)
     {
+        _httpClientFactory = httpClientFactory;
         _baseDir = AppDomain.CurrentDomain.BaseDirectory;
         _ffmpegDir = Path.Combine(_baseDir, "ffmpeg");
         _essentiaDir = Path.Combine(_baseDir, "essentia");
@@ -34,12 +36,16 @@ public class DependencyService : IDependencyService
         {
             Path.Combine(_ffmpegDir, "ffmpeg.exe"),
             Path.Combine(_baseDir, "ffmpeg.exe"),
+            Path.Combine(AppContext.BaseDirectory, "ffmpeg", "ffmpeg.exe"),
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "dependencies", "ffmpeg", "ffmpeg.exe"),
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "dependencies", "ffmpeg", "ffmpeg.exe"),
+            Path.Combine(Directory.GetCurrentDirectory(), "dependencies", "ffmpeg", "ffmpeg.exe"),
             "ffmpeg.exe"
         };
 
         foreach (var path in possiblePaths)
         {
-            if (File.Exists(path)) return path;
+            if (File.Exists(path)) return Path.GetFullPath(path);
         }
 
         return string.Empty;
@@ -55,16 +61,22 @@ public class DependencyService : IDependencyService
     {
         var possiblePaths = new[]
         {
-            Path.Combine(_baseDir, "dependencies", "Essentia", "essentia_streaming_extractor_music.exe"),
             Path.Combine(_essentiaDir, "streaming_extractor_music.exe"),
+            Path.Combine(_essentiaDir, "essentia_streaming_extractor_music.exe"),
             Path.Combine(_baseDir, "streaming_extractor_music.exe"),
-            "essentia_streaming_extractor_music.exe",
-            "streaming_extractor_music.exe"
+            Path.Combine(_baseDir, "essentia_streaming_extractor_music.exe"),
+            Path.Combine(_baseDir, "dependencies", "Essentia", "essentia_streaming_extractor_music.exe"),
+            Path.Combine(AppContext.BaseDirectory, "essentia", "streaming_extractor_music.exe"),
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "dependencies", "Essentia", "essentia_streaming_extractor_music.exe"),
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "dependencies", "Essentia", "essentia_streaming_extractor_music.exe"),
+            Path.Combine(Directory.GetCurrentDirectory(), "dependencies", "Essentia", "essentia_streaming_extractor_music.exe"),
+            "streaming_extractor_music.exe",
+            "essentia_streaming_extractor_music.exe"
         };
 
         foreach (var path in possiblePaths)
         {
-            if (File.Exists(path)) return path;
+            if (File.Exists(path)) return Path.GetFullPath(path);
         }
 
         return string.Empty;
@@ -87,7 +99,7 @@ public class DependencyService : IDependencyService
 
         try
         {
-            using var client = new HttpClient();
+            using var client = _httpClientFactory?.CreateClient() ?? new HttpClient();
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
 

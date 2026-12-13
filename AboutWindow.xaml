@@ -237,17 +237,6 @@
                                  </StackPanel>
                              </Border>
 
-                            <Border Style="{StaticResource BrutalistSectionBorder}">
-                                <StackPanel>
-                                     <TextBlock Text="ARDALIS.SPECIFICATION 9.3.1" FontWeight="Bold" FontSize="12"/>
-                                     <TextBlock Text="STEVE SMITH | MIT" FontSize="9" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                     <TextBlock Text="Specification pattern for query abstractions" FontSize="8" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,2"/>
-                                     <TextBlock FontSize="9">
-                                         <Hyperlink NavigateUri="https://github.com/ardalis/Specification" RequestNavigate="Hyperlink_RequestNavigate" Foreground="{DynamicResource AccentBrush}">[ GITHUB ]</Hyperlink>
-                                     </TextBlock>
-                                 </StackPanel>
-                             </Border>
-
                             <TextBlock Text=">_ EXTERNAL TOOLS:" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,10,0,8"/>
 
                             <Border Style="{StaticResource BrutalistSectionBorder}">

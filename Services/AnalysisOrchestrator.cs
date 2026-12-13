@@ -10,7 +10,8 @@ public interface IAnalysisOrchestrator
     Task<AudioAnalysisReport> RunAnalysisAsync(
         string filePath,
         BpmRangeProfile bpmProfile,
-        Action<double, string> progressCallback);
+        Action<double, string> progressCallback,
+        CancellationToken cancellationToken = default);
 }
 
 public class AnalysisOrchestrator : IAnalysisOrchestrator
@@ -25,7 +26,8 @@ public class AnalysisOrchestrator : IAnalysisOrchestrator
     public async Task<AudioAnalysisReport> RunAnalysisAsync(
         string filePath, 
         BpmRangeProfile bpmProfile, 
-        Action<double, string> progressCallback)
+        Action<double, string> progressCallback,
+        CancellationToken cancellationToken = default)
     {
         var progressReporter = new Progress<int>(p =>
         {
@@ -39,6 +41,7 @@ public class AnalysisOrchestrator : IAnalysisOrchestrator
             progressCallback(pCapped, stage);
         });
 
+        cancellationToken.ThrowIfCancellationRequested();
         return await _pipeline.AnalyzeAudioAsync(filePath, progressReporter, bpmProfile);
     }
 }

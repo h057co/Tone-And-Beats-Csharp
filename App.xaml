@@ -9,7 +9,14 @@
             <infra:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
             <infra:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
             <infra:DoubleToVisibilityConverter x:Key="DoubleToVisibilityConverter"/>
+            <infra:InverseBoolConverter x:Key="InverseBoolConverter"/>
+            <infra:LevelToBrushConverter x:Key="LevelToBrushConverter"/>
+            <infra:PlayScaleTextConverter x:Key="PlayScaleTextConverter"/>
+            <infra:ProgressWidthConverter x:Key="ProgressWidthConverter"/>
+            <infra:ScaleNoteHighlightConverter x:Key="ScaleNoteHighlightConverter"/>
+            <infra:TonicMarkerVisibilityConverter x:Key="TonicMarkerVisibilityConverter"/>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/CommonStyles.xaml"/>
                 <ResourceDictionary Source="Themes/DarkTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AudioAnalyzer.Models;
@@ -71,10 +73,12 @@ public class StorageService
         catch { return null; }
     }
 
-    private string GetAnalysisFileName(string audioFilePath)
+    private static string GetAnalysisFileName(string audioFilePath)
     {
-        // Simple hash of the file path or just the filename if it's unique enough
-        var hash = audioFilePath.GetHashCode().ToString("X");
+        // Deterministic SHA-256 hash of the normalized file path
+        var normalizedPath = Path.GetFullPath(audioFilePath).ToLowerInvariant();
+        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(normalizedPath));
+        var hash = Convert.ToHexString(hashBytes)[..16];
         return $"{hash}_bpm.json";
     }
 }

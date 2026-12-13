@@ -1,0 +1,80 @@
+<UserControl x:Class="AudioAnalyzer.Controls.AudioTransportControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignWidth="450">
+    <Border Style="{StaticResource ResultBox}">
+        <StackPanel HorizontalAlignment="Center">
+            <!-- Transport Buttons -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,3,0,8">
+                <Button Content="▶ Play" Command="{Binding PlayCommand}" Width="80" Margin="4">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource TransportButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentPlaybackState}" Value="Playing">
+                                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter Property="BorderBrush" Value="White"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="⏸ Pause" Command="{Binding PauseCommand}" Width="80" Margin="4">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource TransportButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentPlaybackState}" Value="Paused">
+                                    <Setter Property="Background" Value="{DynamicResource SecondaryAccentBrush}"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter Property="BorderBrush" Value="White"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="⏹ Stop" Command="{Binding StopCommand}" Style="{StaticResource TransportButton}" Width="80" Margin="4"/>
+            </StackPanel>
+
+            <!-- Bottom Transport Bar: Time Display & Volume Controls -->
+            <Grid Margin="10,2,10,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Time Display -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding PositionText}" Foreground="{DynamicResource ForegroundBrush}" FontSize="12" FontFamily="{DynamicResource TerminalFont}"/>
+                    <TextBlock Text=" / " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontFamily="{DynamicResource TerminalFont}"/>
+                    <TextBlock Text="{Binding DurationText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontFamily="{DynamicResource TerminalFont}"/>
+                </StackPanel>
+
+                <!-- Right: Volume Slider & Mute Button -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Command="{Binding ToggleMuteCommand}" 
+                            Content="{Binding MuteIcon}" 
+                            Background="Transparent" BorderThickness="0" 
+                            FontSize="13" Cursor="Hand"
+                            Padding="2,0" Margin="0,0,4,0"
+                            ToolTip="Silenciar / Activar sonido"/>
+                    
+                    <Slider Minimum="0" Maximum="1" Value="{Binding PlaybackVolume, Mode=TwoWay}"
+                            Width="85" VerticalAlignment="Center" Cursor="Hand"
+                            SmallChange="0.05" LargeChange="0.1"
+                            ToolTip="{Binding VolumePercentText}"/>
+                    
+                    <TextBlock Text="{Binding VolumePercentText}" 
+                               Foreground="{DynamicResource TextSecondaryBrush}" 
+                               FontSize="10" FontFamily="{DynamicResource TerminalFont}"
+                               VerticalAlignment="Center" Width="36" Margin="4,0,0,0" TextAlignment="Right"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

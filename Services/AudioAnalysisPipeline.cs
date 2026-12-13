@@ -13,17 +13,20 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
     private readonly IKeyDetector _keyDetector;
     private readonly IWaveformAnalyzerService _waveformAnalyzer;
     private readonly ILoudnessAnalyzerService _loudnessAnalyzer;
+    private readonly AudioDataProvider _audioProvider;
 
     public AudioAnalysisPipeline(
         IBpmDetectorService bpmDetector,
         IKeyDetector keyDetector,
         IWaveformAnalyzerService waveformAnalyzer,
-        ILoudnessAnalyzerService loudnessAnalyzer)
+        ILoudnessAnalyzerService loudnessAnalyzer,
+        AudioDataProvider? audioProvider = null)
     {
         _bpmDetector = bpmDetector ?? throw new ArgumentNullException(nameof(bpmDetector));
         _keyDetector = keyDetector ?? throw new ArgumentNullException(nameof(keyDetector));
         _waveformAnalyzer = waveformAnalyzer ?? throw new ArgumentNullException(nameof(waveformAnalyzer));
         _loudnessAnalyzer = loudnessAnalyzer ?? throw new ArgumentNullException(nameof(loudnessAnalyzer));
+        _audioProvider = audioProvider ?? new AudioDataProvider();
     }
 
     public async Task<AudioAnalysisReport> AnalyzeAudioAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto)
@@ -61,8 +64,7 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
             var loudnessTask = _loudnessAnalyzer.AnalyzeAsync(filePath, loudnessProgress);
 
             // Audio loading task (needed for Key and Waveform)
-            var audioProvider = new AudioDataProvider();
-            var audioLoadTask = Task.Run(() => audioProvider.LoadMono(filePath));
+            var audioLoadTask = Task.Run(() => _audioProvider.LoadMono(filePath));
 
             // Wait for audio loading to start Key and Waveform analysis
             var (monoSamples, sampleRate) = await audioLoadTask;

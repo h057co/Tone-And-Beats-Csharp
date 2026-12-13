@@ -1,0 +1,43 @@
+<UserControl x:Class="AudioAnalyzer.Controls.AudioInfoPanelControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignWidth="450">
+    <StackPanel>
+        <!-- File Selection -->
+        <Border Style="{StaticResource ResultBox}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource FileNameInactiveBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFileSelected}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource FileNameActiveBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Button x:Name="BrowseButton" Grid.Column="1" Content="Browse" Command="{Binding BrowseCommand}" Width="80"/>
+            </Grid>
+        </Border>
+        
+        <!-- Audio File Info (Dynamic Summary) -->
+        <Border Style="{StaticResource ResultBox}">
+            <TextBlock Text="{Binding AudioInfoSummary}" 
+                       FontSize="13" 
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource ForegroundBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontFamily="{DynamicResource TerminalFont}"/>
+        </Border>
+    </StackPanel>
+</UserControl>

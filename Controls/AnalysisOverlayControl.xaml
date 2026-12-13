@@ -1,0 +1,203 @@
+<UserControl x:Class="AudioAnalyzer.Controls.AnalysisOverlayControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="600" d:DesignWidth="450">
+    <Border x:Name="AnalysisOverlay"
+            CornerRadius="{DynamicResource WindowCornerRadius}"
+            IsHitTestVisible="True"
+            Visibility="Collapsed" Opacity="0">
+        <Border.Background>
+            <SolidColorBrush Color="Black" Opacity="0.82"/>
+        </Border.Background>
+        <Border.Style>
+            <Style TargetType="Border">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsAnalyzingInProgress}" Value="True">
+                        <DataTrigger.EnterActions>
+                            <BeginStoryboard x:Name="OverlayFadeIn">
+                                <Storyboard>
+                                    <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                        <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="{x:Static Visibility.Visible}"/>
+                                    </ObjectAnimationUsingKeyFrames>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                     From="0" To="1" Duration="0:0:0.3">
+                                        <DoubleAnimation.EasingFunction>
+                                            <CubicEase EasingMode="EaseOut"/>
+                                        </DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </DataTrigger.EnterActions>
+                        <DataTrigger.ExitActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                     From="1" To="0" Duration="0:0:0.5">
+                                        <DoubleAnimation.EasingFunction>
+                                            <CubicEase EasingMode="EaseIn"/>
+                                        </DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                    <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                                        <DiscreteObjectKeyFrame KeyTime="0:0:0.5" Value="{x:Static Visibility.Collapsed}"/>
+                                    </ObjectAnimationUsingKeyFrames>
+                                </Storyboard>
+                            </BeginStoryboard>
+                            <StopStoryboard BeginStoryboardName="OverlayFadeIn"/>
+                        </DataTrigger.ExitActions>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        
+        <Grid>
+            <!-- Animated scan line effect -->
+            <Border Height="1" VerticalAlignment="Top" Opacity="0.15" IsHitTestVisible="False">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="Transparent" Offset="0"/>
+                        <GradientStop Color="{DynamicResource PrimaryAccentColor}" Offset="0.5"/>
+                        <GradientStop Color="Transparent" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="ScanLineTranslate" Y="0"/>
+                </Border.RenderTransform>
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAnalyzingInProgress}" Value="True">
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard x:Name="ScanLineStoryboard">
+                                        <Storyboard RepeatBehavior="Forever">
+                                            <DoubleAnimation
+                                                Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                From="0" To="700" Duration="0:0:3"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <StopStoryboard BeginStoryboardName="ScanLineStoryboard"/>
+                                </DataTrigger.ExitActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+            </Border>
+            
+            <!-- Center content -->
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="340">
+                
+                <!-- Terminal-style header -->
+                <TextBlock Text="TONE&amp;BEATS.EXE" 
+                           FontSize="18" FontWeight="ExtraBold"
+                           Foreground="{DynamicResource AccentBrush}"
+                           HorizontalAlignment="Center" Margin="0,0,0,4"
+                           FontFamily="{DynamicResource TerminalFont}"/>
+                
+                <TextBlock Text="AUDIO ANALYSIS IN PROGRESS" 
+                           FontSize="10" FontWeight="Bold"
+                           Foreground="White" Opacity="0.6"
+                           HorizontalAlignment="Center" Margin="0,0,0,25"
+                           FontFamily="{DynamicResource TerminalFont}"/>
+                
+                <!-- Pulsing indicator -->
+                <Border Width="6" Height="6" CornerRadius="3" 
+                        Background="{DynamicResource AccentBrush}" 
+                        HorizontalAlignment="Center" Margin="0,0,0,20">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAnalyzingInProgress}" Value="True">
+                                    <DataTrigger.EnterActions>
+                                        <BeginStoryboard x:Name="PulseIndicator">
+                                            <Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                 From="1" To="0.2" Duration="0:0:0.8"
+                                                                 AutoReverse="True"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </DataTrigger.EnterActions>
+                                    <DataTrigger.ExitActions>
+                                        <StopStoryboard BeginStoryboardName="PulseIndicator"/>
+                                    </DataTrigger.ExitActions>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+                
+                <!-- Stage text (Wraps and centers dynamically to avoid overflow) -->
+                <TextBlock Text="{Binding AnalysisStageText}" 
+                           FontSize="11" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}"
+                           HorizontalAlignment="Center" Margin="10,0,10,15"
+                           FontFamily="{DynamicResource TerminalFont}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"/>
+                
+                <!-- Progress bar container -->
+                <Border x:Name="ProgressBarTrack" CornerRadius="2" Height="4" 
+                        Background="#1AFFFFFF" Margin="20,0,20,8">
+                    <Border CornerRadius="2" HorizontalAlignment="Left"
+                            Background="{DynamicResource AccentBrush}">
+                        <Border.Width>
+                            <MultiBinding Converter="{StaticResource ProgressWidthConverter}">
+                                <Binding Path="AnalysisProgress"/>
+                                <Binding ElementName="ProgressBarTrack" Path="ActualWidth"/>
+                            </MultiBinding>
+                        </Border.Width>
+                    </Border>
+                </Border>
+                
+                <!-- Percentage -->
+                <TextBlock Text="{Binding AnalysisProgress, StringFormat='{}{0:F0}%'}" 
+                           FontSize="10"
+                           Foreground="White" Opacity="0.7"
+                           HorizontalAlignment="Center" Margin="0,0,0,0"
+                           FontFamily="{DynamicResource TerminalFont}"/>
+                
+                <!-- Cancel Analysis Button -->
+                <Button Command="{Binding CancelAnalysisCommand}"
+                        Content="[ CANCELAR ANÁLISIS ]"
+                        HorizontalAlignment="Center"
+                        Margin="0,18,0,0"
+                        Padding="16,6"
+                        FontSize="11"
+                        FontWeight="Bold"
+                        FontFamily="{DynamicResource TerminalFont}"
+                        Background="Transparent"
+                        Foreground="#FF6B6B"
+                        BorderBrush="#FF6B6B"
+                        BorderThickness="1"
+                        Cursor="Hand">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}" 
+                                                BorderBrush="{TemplateBinding BorderBrush}" 
+                                                BorderThickness="{TemplateBinding BorderThickness}" 
+                                                CornerRadius="4" 
+                                                Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="#33FF6B6B"/>
+                                                <Setter Property="Foreground" Value="#FFAAAA"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

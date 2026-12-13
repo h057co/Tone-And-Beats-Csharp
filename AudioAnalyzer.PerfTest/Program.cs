@@ -14,12 +14,24 @@ class Program
 
         Console.WriteLine("1. Auditoría BPM (Archivos Reales)");
         Console.WriteLine("2. Auditoría Key (144/288 Triadas Sintéticas)");
-        Console.Write("Seleccione una opción [1]: ");
+        Console.WriteLine("3. Diagnóstico de Rendimiento por Etapas (WAV, FLAC vs MP3)");
         
-        var input = Console.ReadLine();
+        string? input = args.Length > 0 ? args[0] : null;
+        if (input == null)
+        {
+            Console.Write("Seleccione una opción [1]: ");
+            input = Console.ReadLine();
+        }
+
         if (input == "2")
         {
             await KeyTestHarness.RunTestsAsync();
+            return;
+        }
+
+        if (input == "3" || input == "--diag" || input == "-d")
+        {
+            await RunPipelineDiagnosticsAsync();
             return;
         }
 
@@ -169,6 +181,80 @@ class Program
             Console.WriteLine($"Precision Total: {accuracy:F1}% ({correctCount}/{totalWithExpected})");
         }
         Console.WriteLine($"Tiempo total: {stopwatchTotal.Elapsed.TotalSeconds:F2} s");
+    }
+
+    private static async Task RunPipelineDiagnosticsAsync()
+    {
+        Console.WriteLine("=== DIAGNÓSTICO DE RENDIMIENTO POR ETAPAS ===");
+        var dependencyService = new DependencyService();
+        var essentiaWrapper = new EssentiaWrapper(dependencyService);
+        var bpmDetector = new BpmDetector(essentiaWrapper);
+        var keyDetector = new KeyDetector();
+        var loudnessAnalyzer = new LoudnessAnalyzer(dependencyService);
+        var waveformAnalyzer = new WaveformAnalyzer();
+        var audioProvider = new AudioDataProvider();
+
+        var filesToTest = new[]
+        {
+            @"O:\Desarrollos\audiotest\audio 17 bpm 90.mp3",
+            @"O:\Desarrollos\audiotest\audio2 bpm 90.flac",
+            @"O:\Desarrollos\audiotest\audio4 bpm 79.wav",
+            @"O:\Desarrollos\audiotest\master bpm 152.wav"
+        };
+
+        foreach (var file in filesToTest)
+        {
+            if (!File.Exists(file)) continue;
+
+            var fileInfo = new FileInfo(file);
+            Console.WriteLine();
+            Console.WriteLine($"------------------------------------------------------------");
+            Console.WriteLine($"Archivo: {fileInfo.Name} ({fileInfo.Length / 1024.0 / 1024.0:F2} MB)");
+            Console.WriteLine($"------------------------------------------------------------");
+
+            // 1. LoadMono
+            var sw = Stopwatch.StartNew();
+            var (monoSamples, sampleRate) = audioProvider.LoadMono(file);
+            sw.Stop();
+            long loadMs = sw.ElapsedMilliseconds;
+            Console.WriteLine($"1. AudioDataProvider.LoadMono: {loadMs} ms ({monoSamples.Length} samples @ {sampleRate}Hz, {monoSamples.Length / (double)sampleRate:F1}s)");
+
+            // 2. Essentia / BPM
+            sw.Restart();
+            var bpmResult = await bpmDetector.DetectFullAnalysisAsync(file);
+            sw.Stop();
+            long bpmMs = sw.ElapsedMilliseconds;
+            Console.WriteLine($"2. Essentia BPM Analysis:     {bpmMs} ms (BPM: {bpmResult?.PrimaryBpm:F1})");
+
+            // 3. Loudness (FFmpeg)
+            sw.Restart();
+            var loudResult = await loudnessAnalyzer.AnalyzeAsync(file);
+            sw.Stop();
+            long loudMs = sw.ElapsedMilliseconds;
+            Console.WriteLine($"3. Loudness (FFmpeg loudnorm): {loudMs} ms (LUFS: {loudResult.IntegratedLufs:F1})");
+
+            // 4. KeyDetector
+            sw.Restart();
+            var keyResult = await keyDetector.DetectKeyAsync(monoSamples, sampleRate);
+            sw.Stop();
+            long keyMs = sw.ElapsedMilliseconds;
+            Console.WriteLine($"4. KeyDetector (PCP FFT):     {keyMs} ms (Key: {keyResult.Key})");
+
+            // 5. WaveformAnalyzer
+            sw.Restart();
+            var waveResult = await waveformAnalyzer.AnalyzeAsync(monoSamples, sampleRate);
+            sw.Stop();
+            long waveMs = sw.ElapsedMilliseconds;
+            Console.WriteLine($"5. WaveformAnalyzer:          {waveMs} ms");
+
+            // 6. Pipeline completo concurrente
+            var pipeline = new AudioAnalysisPipeline(bpmDetector, keyDetector, waveformAnalyzer, loudnessAnalyzer, audioProvider);
+            sw.Restart();
+            var report = await pipeline.AnalyzeAudioAsync(file);
+            sw.Stop();
+            long totalPipelineMs = sw.ElapsedMilliseconds;
+            Console.WriteLine($"-> PIPELINE COMPLETO PARALELO: {totalPipelineMs} ms ({totalPipelineMs / 1000.0:F2}s)");
+        }
     }
 }
 

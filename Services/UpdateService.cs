@@ -20,11 +20,14 @@ namespace AudioAnalyzer.Services
         
         private readonly HttpClient _httpClient;
 
-        public UpdateService()
+        public UpdateService(IHttpClientFactory? httpClientFactory = null)
         {
-            _httpClient = new HttpClient();
-            var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
-            _httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ToneAndBeats", version));
+            _httpClient = httpClientFactory?.CreateClient("GitHubUpdates") ?? new HttpClient();
+            var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.3.0";
+            if (!_httpClient.DefaultRequestHeaders.UserAgent.Any())
+            {
+                _httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ToneAndBeats", version));
+            }
         }
 
         public async Task<UpdateInfo?> CheckForUpdatesAsync()
@@ -43,8 +46,25 @@ namespace AudioAnalyzer.Services
                 if (IsNewerVersion(tagName, currentVersion))
                 {
                     var assets = root.GetProperty("assets");
-                    var exeAsset = assets.EnumerateArray()
-                        .FirstOrDefault(a => a.GetProperty("name").GetString()?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true);
+                    var exeAssets = assets.EnumerateArray()
+                        .Where(a => a.GetProperty("name").GetString()?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true)
+                        .ToList();
+
+                    // Prioritize standalone executable over installer packages to avoid replacing app with installer
+                    var exeAsset = exeAssets.FirstOrDefault(a => 
+                        string.Equals(a.GetProperty("name").GetString(), "ToneAndBeatsByHostility.exe", StringComparison.OrdinalIgnoreCase));
+
+                    if (exeAsset.ValueKind == JsonValueKind.Undefined)
+                    {
+                        exeAsset = exeAssets.FirstOrDefault(a => 
+                            !a.GetProperty("name").GetString()!.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
+                            !a.GetProperty("name").GetString()!.Contains("Install", StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    if (exeAsset.ValueKind == JsonValueKind.Undefined && exeAssets.Count > 0)
+                    {
+                        exeAsset = exeAssets[0];
+                    }
 
                     if (exeAsset.ValueKind == JsonValueKind.Undefined) return null;
 

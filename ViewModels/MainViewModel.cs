@@ -120,7 +120,8 @@ public class MainViewModel : ViewModelBase
         IDependencyService dependencyService,
         IUpdateService updateService,
         IKeyDisplayService keyDisplayService,
-        ILoggerService logger)
+        ILoggerService logger,
+        MetadataWriter? metadataWriter = null)
     {
         _playbackController = playbackController;
         _filePickerService = filePickerService;
@@ -131,10 +132,10 @@ public class MainViewModel : ViewModelBase
         _updateService = updateService;
         _keyDisplayService = keyDisplayService;
         _logger = logger;
-        _metadataWriter = new MetadataWriter();
+        _metadataWriter = metadataWriter ?? new MetadataWriter();
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
-        AppVersion = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.2.0";
+        AppVersion = version != null ? $"v{version.Major}.{version.Minor}.{version.Build}" : "v1.3.0";
 
         ResolveDependenciesCommand = new AsyncRelayCommand(async () => await ResolveDependenciesAsync());
 
@@ -152,6 +153,7 @@ public class MainViewModel : ViewModelBase
             WaveformPosition = _playbackController.Position.TotalSeconds;
         };
         _playbackController.PlaybackStateChanged += OnPlaybackStateChanged;
+        ThemeManager.ThemeChanged += (_, _) => OnPropertyChanged(nameof(CurrentThemeTooltip));
     }
 
     public AsyncRelayCommand ResolveDependenciesCommand { get; }
@@ -728,6 +730,137 @@ public class MainViewModel : ViewModelBase
 
     public RelayCommand SwapBpmCommand => _swapBpmCommand ??= new RelayCommand(SwapBpmValues, () => CanSwapBpm);
 
+    // ==========================================
+    // GUI / UX: Theme Tooltip
+    // ==========================================
+    public string CurrentThemeTooltip => $"Tema actual: {ThemeManager.CurrentTheme} (Click para cambiar)";
+
+    // ==========================================
+    // GUI / UX: Playback Volume Control & Mute
+    // ==========================================
+    private float _playbackVolume = 1.0f;
+    private bool _isMuted = false;
+    private float _preMuteVolume = 1.0f;
+    private RelayCommand? _toggleMuteCommand;
+
+    public float PlaybackVolume
+    {
+        get => _playbackVolume;
+        set
+        {
+            if (SetProperty(ref _playbackVolume, Math.Clamp(value, 0f, 1f)))
+            {
+                if (_isMuted && _playbackVolume > 0f)
+                {
+                    _isMuted = false;
+                    OnPropertyChanged(nameof(IsMuted));
+                }
+                _playbackController.SetVolume(_isMuted ? 0f : _playbackVolume);
+                OnPropertyChanged(nameof(MuteIcon));
+                OnPropertyChanged(nameof(VolumePercentText));
+            }
+        }
+    }
+
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set
+        {
+            if (SetProperty(ref _isMuted, value))
+            {
+                _playbackController.SetVolume(_isMuted ? 0f : _playbackVolume);
+                OnPropertyChanged(nameof(MuteIcon));
+                OnPropertyChanged(nameof(VolumePercentText));
+            }
+        }
+    }
+
+    public string MuteIcon => _isMuted || _playbackVolume == 0f ? "🔇" : (_playbackVolume < 0.5f ? "🔉" : "🔊");
+    public string VolumePercentText => _isMuted ? "MUTED" : $"{(int)(_playbackVolume * 100)}%";
+
+    public RelayCommand ToggleMuteCommand => _toggleMuteCommand ??= new RelayCommand(() =>
+    {
+        if (IsMuted)
+        {
+            IsMuted = false;
+            if (PlaybackVolume == 0f)
+                PlaybackVolume = _preMuteVolume > 0f ? _preMuteVolume : 0.8f;
+        }
+        else
+        {
+            _preMuteVolume = PlaybackVolume;
+            IsMuted = true;
+        }
+    });
+
+    // ==========================================
+    // GUI / UX: Analysis Cancellation
+    // ==========================================
+    private CancellationTokenSource? _analysisCts;
+    private RelayCommand? _cancelAnalysisCommand;
+
+    public RelayCommand CancelAnalysisCommand => _cancelAnalysisCommand ??= new RelayCommand(() =>
+    {
+        if (IsAnalyzingInProgress && _analysisCts != null)
+        {
+            _analysisCts.Cancel();
+            StatusText = "Cancelando análisis...";
+            StatusState = "Normal";
+            _logger.Log("MainViewModel.CancelAnalysisCommand - Cancel requested by user.");
+        }
+    });
+
+    // ==========================================
+    // GUI / UX: Drag & Drop Visual Overlay
+    // ==========================================
+    private bool _isDragOver;
+    public bool IsDragOver
+    {
+        get => _isDragOver;
+        set => SetProperty(ref _isDragOver, value);
+    }
+
+    // ==========================================
+    // GUI / UX: BPM Multipliers (Discoverable)
+    // ==========================================
+    private RelayCommand? _doubleBpmCommand;
+    private RelayCommand? _halfBpmCommand;
+    private RelayCommand? _resetBpmMultiplierCommand;
+
+    public RelayCommand DoubleBpmCommand => _doubleBpmCommand ??= new RelayCommand(() =>
+    {
+        if (_originalBpm > 0)
+        {
+            _displayBpm = _originalBpm * 2.0;
+            BpmText = _displayBpm.ToString("F1");
+            OnPropertyChanged(nameof(BpmDisplayText));
+            OnPropertyChanged(nameof(IsBpmModified));
+        }
+    }, () => HasAnalysisResults && _originalBpm > 0);
+
+    public RelayCommand HalfBpmCommand => _halfBpmCommand ??= new RelayCommand(() =>
+    {
+        if (_originalBpm > 0)
+        {
+            _displayBpm = _originalBpm / 2.0;
+            BpmText = _displayBpm.ToString("F1");
+            OnPropertyChanged(nameof(BpmDisplayText));
+            OnPropertyChanged(nameof(IsBpmModified));
+        }
+    }, () => HasAnalysisResults && _originalBpm > 0);
+
+    public RelayCommand ResetBpmMultiplierCommand => _resetBpmMultiplierCommand ??= new RelayCommand(() =>
+    {
+        if (_originalBpm > 0)
+        {
+            _displayBpm = _originalBpm;
+            BpmText = _displayBpm.ToString("F1");
+            OnPropertyChanged(nameof(BpmDisplayText));
+            OnPropertyChanged(nameof(IsBpmModified));
+        }
+    }, () => HasAnalysisResults && _originalBpm > 0);
+
     public bool IsAnalyzingInProgress
     {
         get => _isAnalyzingInProgress;
@@ -788,7 +921,7 @@ public class MainViewModel : ViewModelBase
 
     private void ExecuteBrowse()
     {
-        var filter = "Audio Files|*.mp3;*.wav;*.ogg;*.flac;*.m4a;*.aac;*.aiff;*.wma";
+        var filter = "Audio Files|*.mp3;*.wav;*.ogg;*.flac;*.m4a;*.aac;*.aiff;*.aif;*.wma";
         var filePath = _filePickerService.OpenFile(filter, "Select Audio File");
 
         if (!string.IsNullOrEmpty(filePath))
@@ -847,6 +980,7 @@ public class MainViewModel : ViewModelBase
             FilePath = filePath;
             HasAnalysisResults = false;
             _playbackController.LoadFile(filePath);
+            _playbackController.SetVolume(IsMuted ? 0f : PlaybackVolume);
 
             FileName = Path.GetFileName(filePath);
             IsFileSelected = true;
@@ -963,18 +1097,21 @@ public class MainViewModel : ViewModelBase
         ModeText = "";
         StatusText = "Analizando audio...";
 
+        _analysisCts?.Dispose();
+        _analysisCts = new CancellationTokenSource();
+
         try
         {
             AnalysisProgress = 10;
             AnalysisStageText = ">_ DECODING AUDIO STREAM...";
             StatusText = "Analizando audio...";
             
-            // Perform full pipeline analysis via orchestrator
+            // Perform full pipeline analysis via orchestrator with cancellation support
             var report = await _analysisOrchestrator.RunAnalysisAsync(FilePath, SelectedBpmProfile, (p, stage) => 
             {
                 AnalysisProgress = p;
                 AnalysisStageText = stage;
-            });
+            }, _analysisCts.Token);
             _bpmAnalysisResult = report.BpmResult;
             
             if (_bpmAnalysisResult != null)
@@ -1029,6 +1166,12 @@ public class MainViewModel : ViewModelBase
             StatusText = "¡Análisis completo!";
             _logger.Log("ExecuteAnalyze - Analisis completo");
         }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Análisis cancelado por el usuario.";
+            StatusState = "Normal";
+            _logger.Log("ExecuteAnalyze - Análisis cancelado por el usuario.");
+        }
         catch (Exception ex)
         {
             StatusText = $"Error en análisis: {ex.Message}";
@@ -1036,6 +1179,8 @@ public class MainViewModel : ViewModelBase
         }
         finally
         {
+            _analysisCts?.Dispose();
+            _analysisCts = null;
             IsAnalyzeButtonEnabled = true;
             IsAnalysisProgressVisible = false;
             
@@ -1109,11 +1254,9 @@ public class MainViewModel : ViewModelBase
                     break;
                 case NAudio.Wave.PlaybackState.Stopped:
                     StatusText = "Detenido.";
-                    UpdatePositionDisplay();
                     break;
                 case NAudio.Wave.PlaybackState.Paused:
                     StatusText = "En pausa.";
-                    UpdatePositionDisplay();
                     break;
             }
         });
@@ -1133,11 +1276,6 @@ public class MainViewModel : ViewModelBase
         AnalyzeCommand.Execute(null);
     }
 
-    private void UpdatePositionDisplay()
-    {
-        // This is handled by _playbackController.PositionTextChanged event now
-    }
-
     public void SeekToPosition(double positionInSeconds)
     {
         if (_playbackController != null && _playbackController.Duration.TotalSeconds > 0)
@@ -1145,11 +1283,6 @@ public class MainViewModel : ViewModelBase
             _playbackController.Seek(positionInSeconds);
             WaveformPosition = positionInSeconds;
         }
-    }
-
-    private static string FormatTime(TimeSpan time)
-    {
-        return $"{(int)time.TotalMinutes:D2}:{time.Seconds:D2}";
     }
 
     public void HandleDragEnter(DragEventArgs e)
@@ -1160,24 +1293,28 @@ public class MainViewModel : ViewModelBase
             if (files?.Length > 0 && _filePickerService.ValidateAudioFile(files[0]))
             {
                 e.Effects = DragDropEffects.Copy;
+                IsDragOver = true;
                 StatusText = "Suelta el archivo de audio aquí";
                 StatusState = "Success";
                 return;
             }
         }
         e.Effects = DragDropEffects.None;
+        IsDragOver = false;
         StatusText = "Formato no válido - Solo archivos de audio";
         StatusState = "Error";
     }
 
     public void HandleDragLeave()
     {
+        IsDragOver = false;
         StatusText = "Listo";
         StatusState = "Normal";
     }
 
     public void HandleDrop(DragEventArgs e)
     {
+        IsDragOver = false;
         StatusText = "Listo";
         StatusState = "Normal";
 

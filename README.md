@@ -34,7 +34,7 @@
 
 ## Project Status
 
-Current Version: **v1.2.0**
+Current Version: **v1.3.0**
 
 ---
 *Developed by Hostility - Military-Grade Audio Tools.*

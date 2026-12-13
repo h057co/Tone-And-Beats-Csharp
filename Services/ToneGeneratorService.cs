@@ -14,6 +14,19 @@ public class ToneGeneratorService : IToneGeneratorService
     private bool[] _scaleNotes = new bool[12];
     private int _currentScaleIndex = -1;
 
+    private IWavePlayer CreatePlayer()
+    {
+        try
+        {
+            return new WasapiOut(NAudio.CoreAudioApi.AudioClientShareMode.Shared, 50);
+        }
+        catch (Exception ex)
+        {
+            LoggerService.Log($"ToneGeneratorService - WasapiOut fallback ({ex.Message}), using WaveOutEvent");
+            return new WaveOutEvent();
+        }
+    }
+
     public void Start(double frequency)
     {
         if (_waveOut != null) Stop();
@@ -26,7 +39,7 @@ public class ToneGeneratorService : IToneGeneratorService
 
         _sequencerProvider = new ScaleSequencerProvider(_sineWaveProvider);
         
-        _waveOut = new WaveOutEvent();
+        _waveOut = CreatePlayer();
         _waveOut.Init(_sequencerProvider);
         _waveOut.Play();
     }
@@ -50,7 +63,7 @@ public class ToneGeneratorService : IToneGeneratorService
         _sequencerProvider = new ScaleSequencerProvider(_sineWaveProvider);
         _sequencerProvider.SetScale(frequencies, bpm);
 
-        _waveOut = new WaveOutEvent();
+        _waveOut = CreatePlayer();
         _waveOut.Init(_sequencerProvider);
         _waveOut.Play();
     }

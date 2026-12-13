@@ -36,8 +36,26 @@ public class AudioPlayerService : IAudioPlayerService
         {
             var (_, waveStream) = AudioReaderFactory.CreateReader(filePath);
             _audioFile = waveStream;
-            _waveOut = new WaveOutEvent();
-            _waveOut.Init(_audioFile);
+
+            IWavePlayer player;
+            try
+            {
+                // Try modern WasapiOut in Shared mode first for ultra-low latency & clean digital output
+                var wasapi = new WasapiOut(NAudio.CoreAudioApi.AudioClientShareMode.Shared, 100);
+                wasapi.Init(_audioFile);
+                player = wasapi;
+                LoggerService.Log($"AudioPlayerService - Initialized WasapiOut (Shared, low latency) for: {filePath}");
+            }
+            catch (Exception wasapiEx)
+            {
+                // Fallback seamlessly to WaveOutEvent for legacy drivers, unusual sample rates, or exotic devices
+                LoggerService.Log($"AudioPlayerService - WasapiOut fallback ({wasapiEx.Message}), using WaveOutEvent for broad compatibility");
+                var waveOut = new WaveOutEvent();
+                waveOut.Init(_audioFile);
+                player = waveOut;
+            }
+
+            _waveOut = player;
             _waveOut.PlaybackStopped += OnPlaybackStopped;
             CurrentFile = filePath;
         }
@@ -145,7 +163,14 @@ public class AudioPlayerService : IAudioPlayerService
             if (info.BitDepth == 0) info.BitDepth = format.BitsPerSample;
             if (info.Channels == 0) info.Channels = format.Channels;
 
-            LoggerService.Log($"GetAudioFileInfo() - Final Properties -> Type:{info.FileType}, SR:{info.SampleRate}, BD:{info.BitDepth}, Ch:{info.Channels}");
+            // Fallback para bitrate si MediaInfo no lo detectó
+            if (info.Bitrate == 0 && _audioFile.TotalTime.TotalSeconds > 0 && !string.IsNullOrEmpty(CurrentFile) && File.Exists(CurrentFile))
+            {
+                var fileBytes = new FileInfo(CurrentFile).Length;
+                info.Bitrate = (int)Math.Round((fileBytes * 8.0) / (_audioFile.TotalTime.TotalSeconds * 1000.0));
+            }
+
+            LoggerService.Log($"GetAudioFileInfo() - Final Properties -> Type:{info.FileType}, SR:{info.SampleRate}, BD:{info.BitDepth}, Ch:{info.Channels}, Bitrate:{info.Bitrate}kbps");
 
             return info;
         }

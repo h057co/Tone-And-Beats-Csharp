@@ -22,28 +22,17 @@ public class BpmDetector : IBpmDetectorService
     {
         try
         {
-            // 1. Determine if we can use the Direct Path (No conversion)
-            // Bypass preprocessor for standard formats to ensure maximum precision.
-            string ext = Path.GetExtension(filePath).ToLowerInvariant();
-            bool useDirectPath = ext == ".mp3" || ext == ".wav" || ext == ".flac" || ext == ".m4a";
-            
-            string analysisPath = filePath;
-            string? tempFile = null;
+            // 1. Prepare standardized 44.1kHz mono segment for fast, highly accurate Essentia analysis
+            string? tempFile = await _preprocessor.PrepareForEssentiaAsync(filePath);
+            string analysisPath = tempFile ?? filePath;
 
-            if (!useDirectPath)
+            if (tempFile != null)
             {
-                LoggerService.Log($"BpmDetector.DetectBpmAsync - Using preprocessor (standardization) for {ext}");
-                tempFile = await _preprocessor.PrepareForEssentiaAsync(filePath);
-                if (tempFile == null)
-                {
-                    LoggerService.Log("BpmDetector - Preprocessing failed, falling back to legacy engine.");
-                    return await DetectLegacyAsync(filePath, progress, profile);
-                }
-                analysisPath = tempFile;
+                LoggerService.Log($"BpmDetector.DetectBpmAsync - Using standardized preprocessed segment for {Path.GetFileName(filePath)}");
             }
             else
             {
-                LoggerService.Log($"BpmDetector.DetectBpmAsync - Using DIRECT path for {ext} (Pure analysis)");
+                LoggerService.Log($"BpmDetector.DetectBpmAsync - Preprocessing not available, using direct path for {Path.GetFileName(filePath)}");
             }
 
             LoggerService.Log($"BpmDetector.DetectBpmAsync - Analyzing {Path.GetFileName(filePath)}");
@@ -131,23 +120,17 @@ public class BpmDetector : IBpmDetectorService
             LoggerService.Log($"BpmDetector.DetectFullAnalysisAsync - Analyzing {Path.GetFileName(filePath)} with Profile={profile}");
             progress?.Report(10);
 
-            // 1. Pure Path logic (Sync with DetectBpmAsync)
-            string ext = Path.GetExtension(filePath).ToLowerInvariant();
-            bool useDirectPath = ext == ".mp3" || ext == ".wav" || ext == ".flac" || ext == ".m4a";
-            
-            string analysisPath = filePath;
-            string? tempFile = null;
+            // 1. Prepare standardized 44.1kHz mono segment for fast, highly accurate Essentia analysis
+            string? tempFile = await _preprocessor.PrepareForEssentiaAsync(filePath);
+            string analysisPath = tempFile ?? filePath;
 
-            if (!useDirectPath)
+            if (tempFile != null)
             {
-                LoggerService.Log($"BpmDetector.DetectFullAnalysisAsync - Using preprocessor for {ext}");
-                tempFile = await _preprocessor.PrepareForEssentiaAsync(filePath);
-                if (tempFile == null) return null;
-                analysisPath = tempFile;
+                LoggerService.Log($"BpmDetector.DetectFullAnalysisAsync - Using standardized preprocessed segment for {Path.GetFileName(filePath)}");
             }
             else
             {
-                LoggerService.Log($"BpmDetector.DetectFullAnalysisAsync - Using DIRECT path for {ext}");
+                LoggerService.Log($"BpmDetector.DetectFullAnalysisAsync - Preprocessing not available, using direct path for {Path.GetFileName(filePath)}");
             }
 
             progress?.Report(30);
@@ -161,7 +144,23 @@ public class BpmDetector : IBpmDetectorService
                 try { File.Delete(tempFile); } catch { }
             }
 
-            if (result == null) return null;
+            if (result == null || result.PrimaryBpm <= 0)
+            {
+                LoggerService.Log("BpmDetector.DetectFullAnalysisAsync - Essentia returned null/zero, falling back to legacy engine");
+                var (legacyBpm, legacyAlt) = await DetectLegacyAsync(filePath, progress, profile);
+                if (legacyBpm > 0)
+                {
+                    return new BpmAnalysisResult
+                    {
+                        PrimaryBpm = legacyBpm,
+                        Confidence = 0.7,
+                        AlternateBpms = new List<double> { legacyAlt },
+                        EngineVersion = "ToneBeats-Legacy",
+                        AnalysisTimestamp = DateTime.UtcNow
+                    };
+                }
+                return null;
+            }
 
             progress?.Report(70);
 
@@ -472,6 +471,7 @@ public class BpmDetector : IBpmDetectorService
     /// <summary>
     /// SoundTouch BPMDetect operating on pre-loaded mono samples.
     /// Feeds chunks from memory — zero file I/O.
+    /// Caps input to 60s of representative audio to avoid unnecessary CPU load on large files.
     /// </summary>
     private double DetectWithSoundTouchFromSamples(float[] monoSamples, int sampleRate)
     {
@@ -480,11 +480,15 @@ public class BpmDetector : IBpmDetectorService
         try
         {
             var bpmDetect = new BpmDetect(1, sampleRate);
-            int offset = 0;
+            
+            // Limit to up to 60 seconds (SoundTouch converges stably within 30-45s)
+            int maxSamples = Math.Min(monoSamples.Length, sampleRate * 60);
+            int offset = (monoSamples.Length > sampleRate * 45) ? (sampleRate * 15) : 0;
+            int limit = Math.Min(monoSamples.Length, offset + maxSamples);
 
-            while (offset < monoSamples.Length)
+            while (offset < limit)
             {
-                int remaining = monoSamples.Length - offset;
+                int remaining = limit - offset;
                 int count = Math.Min(ChunkSize, remaining);
                 bpmDetect.InputSamples(monoSamples.AsSpan(offset, count), count);
                 offset += count;

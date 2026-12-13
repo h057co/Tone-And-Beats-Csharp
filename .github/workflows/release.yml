@@ -21,14 +21,26 @@ jobs:
       run: dotnet restore
 
     - name: Download Dependencies (FFmpeg & Essentia)
+      shell: pwsh
       run: |
-        mkdir -p dependencies/ffmpeg
-        mkdir -p dependencies/Essentia
-        # Note: In a real scenario, you'd download these from a trusted source
-        # or use a script to provision them if they are not in the repo.
-        # For now, we assume the user might need to adjust this step
-        # or include the binaries in the repo if they are small enough.
-        echo "Please ensure dependencies are available for the build."
+        New-Item -ItemType Directory -Force -Path dependencies/ffmpeg
+        New-Item -ItemType Directory -Force -Path dependencies/Essentia
+
+        if (-not (Test-Path "dependencies/Essentia/essentia_streaming_extractor_music.exe")) {
+          Write-Host "Downloading Essentia..."
+          Invoke-WebRequest -Uri "https://essentia.upf.edu/extractors/essentia-extractors-v2.1_beta5-356-g673b6a14-win-i686/essentia_streaming_extractor_music.exe" -OutFile "dependencies/Essentia/essentia_streaming_extractor_music.exe"
+        }
+
+        if (-not (Test-Path "dependencies/ffmpeg/ffmpeg.exe")) {
+          Write-Host "Downloading FFmpeg..."
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "ffmpeg.zip"
+          Expand-Archive -Path "ffmpeg.zip" -DestinationPath "ffmpeg_extracted" -Force
+          $ffmpegExe = Get-ChildItem -Path "ffmpeg_extracted" -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
+          if ($ffmpegExe) {
+            Copy-Item -Path $ffmpegExe.FullName -Destination "dependencies/ffmpeg/ffmpeg.exe" -Force
+          }
+          Remove-Item -Recurse -Force "ffmpeg_extracted", "ffmpeg.zip"
+        }
 
     - name: Build
       run: dotnet build --configuration Release --no-restore

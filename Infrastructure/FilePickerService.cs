@@ -8,7 +8,7 @@ namespace AudioAnalyzer.Infrastructure;
 public class FilePickerService : IFilePickerService
 {
     private static readonly string[] ValidExtensions = 
-        { ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".aiff", ".wma" };
+        { ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".aiff", ".aif", ".wma" };
 
     public string? OpenFile(string filter, string title)
     {

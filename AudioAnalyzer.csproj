@@ -11,9 +11,9 @@
     <Description>Desktop application for detecting BPM and musical key in audio files</Description>
     <Company>Hostility Music</Company>
     <Copyright>Copyright 2026 Hostility Music</Copyright>
-     <Version>1.2.0</Version>
-     <FileVersion>1.2.0.0</FileVersion>
-     <AssemblyVersion>1.2.0.0</AssemblyVersion>
+     <Version>1.3.0</Version>
+     <FileVersion>1.3.0.0</FileVersion>
+     <AssemblyVersion>1.3.0.0</AssemblyVersion>
     <ApplicationIcon>Assets\HOSTBLANCO.ico</ApplicationIcon>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
@@ -23,17 +23,13 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <Optimize>true</Optimize>
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>true</SelfContained>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Ardalis.Specification" Version="9.3.1" />
     <PackageReference Include="FFMpegCore" Version="5.1.0" />
     <PackageReference Include="MediaInfo.Wrapper.Core" Version="26.1.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.8" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.1" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
     <PackageReference Include="SkiaSharp" Version="2.88.8" />
@@ -49,14 +45,10 @@
     <EmbeddedResource Include="Assets\qrdonaciones.png" />
   </ItemGroup>
 
-    <!-- FFmpeg binaries for Loudness analysis (Always included to ensure 100% standalone functionality) -->
+    <!-- FFmpeg binary for Loudness analysis (Always included to ensure 100% standalone functionality) -->
     <ItemGroup>
      <Content Include="dependencies\ffmpeg\ffmpeg.exe" CopyToOutputDirectory="PreserveNewest">
        <Link>ffmpeg\ffmpeg.exe</Link>
-       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
-     </Content>
-     <Content Include="dependencies\ffmpeg\ffprobe.exe" CopyToOutputDirectory="PreserveNewest">
-       <Link>ffmpeg\ffprobe.exe</Link>
        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
      </Content>
     </ItemGroup>
@@ -76,7 +68,6 @@
      <Error Condition="!Exists('Assets\HOST_BLANCO.png')" Text="CRITICAL: Assets\HOST_BLANCO.png not found. This file must exist as an EmbeddedResource." />
      <Error Condition="!Exists('Assets\HOST_NEGRO.png')" Text="CRITICAL: Assets\HOST_NEGRO.png not found. This file must exist as an EmbeddedResource." />
      <Error Condition="!Exists('dependencies\ffmpeg\ffmpeg.exe')" Text="CRITICAL: ffmpeg.exe no encontrado. Es necesario para que LUFS/LoudnessAnalyzer funcione en producción." />
-     <Error Condition="!Exists('dependencies\ffmpeg\ffprobe.exe')" Text="CRITICAL: ffprobe.exe no encontrado." />
      <Error Condition="!Exists('dependencies\Essentia\essentia_streaming_extractor_music.exe')" Text="CRITICAL: essentia_streaming_extractor_music.exe no encontrado. Es necesario para el motor de BPM." />
      <Message Text="[Asset Validation] ✓ All critical assets present" Importance="high" />
    </Target>
@@ -91,8 +82,10 @@
     <Compile Remove="scratch\**" />
     <Compile Remove="specs\**" />
     <Compile Remove="AudioAnalyzer.Tests\**" />
+    <Compile Remove="AudioAnalyzer.PerfTest\**" />
     <None Include="scratch\**" />
     <None Include="specs\**" />
     <None Include="AudioAnalyzer.Tests\**" />
+    <None Include="AudioAnalyzer.PerfTest\**" />
   </ItemGroup>
 </Project>
