@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using AudioAnalyzer.Interfaces;
+using AudioAnalyzer.Models;
+using AudioAnalyzer.Services;
+using AudioAnalyzer.ViewModels;
+using NAudio.Wave;
+using Xunit;
+
+namespace AudioAnalyzer.Tests;
+
+public class MainViewModelTests : IDisposable
+{
+    private readonly string _wav = Path.Combine(Path.GetTempPath(), $"vm_test_{Guid.NewGuid():N}.wav");
+    private readonly FakeOrchestrator _orchestrator = new();
+    private readonly FakeMessageBox _messageBox = new();
+    private readonly FakePlayback _playback = new();
+    private readonly MainViewModel _vm;
+
+    public MainViewModelTests()
+    {
+        using (var writer = new WaveFileWriter(_wav, new WaveFormat(44100, 16, 1)))
+        {
+            for (int i = 0; i < 4410; i++) writer.WriteSample(0.1f);
+        }
+
+        _vm = new MainViewModel(_playback, new FakeFilePicker(), _messageBox, _orchestrator,
+            new FakeToneGenerator(), new FakeDependencies(), new FakeUpdates(), new KeyDisplayService(), new FakeLogger());
+    }
+
+    public void Dispose() => File.Delete(_wav);
+
+    private static AudioAnalysisReport FullReport() => new()
+    {
+        Bpm = 120, AlternativeBpm = 180,
+        Key = "C", Mode = "Major", AlternativeKey = "G", AlternativeMode = "Major",
+        KeyConfidence = 0.8, TuningOffset = 15,
+        Waveform = new WaveformData(),
+        Loudness = new LoudnessResult { IntegratedLufs = -14, LoudnessRange = 6, TruePeak = -3.1 }
+    };
+
+    private async Task AnalyzeAsync()
+    {
+        _vm.AnalyzeCommand.Execute(null);
+        for (int i = 0; i < 200 && _vm.IsAnalyzingInProgress; i++) await Task.Delay(10);
+        Assert.False(_vm.IsAnalyzingInProgress);
+    }
+
+    private async Task LoadAndAnalyzeAsync()
+    {
+        _orchestrator.Result = () => FullReport();
+        _vm.LoadAudioFile(_wav);
+        await AnalyzeAsync();
+        Assert.True(_vm.HasAnalysisResults);
+    }
+
+    [Fact]
+    public async Task GuardarMetadata_EscribeElBpmIntercambiadoQueSeVe()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.SwapBpmValues();
+        Assert.Equal(180.0.ToString("F1"), _vm.BpmDisplayText);
+
+        _messageBox.Confirm = true;
+        _vm.SaveMetadataCommand.Execute(null);
+
+        Assert.Contains("BPM: 180", _messageBox.LastMessage);
+        Assert.Equal("180.00", new MetadataWriter().GetCurrentMetadata(_wav).CurrentBpm);
+    }
+
+    [Fact]
+    public async Task GuardarMetadata_SinIntercambio_EscribeElBpmOriginal()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.SaveMetadataCommand.Execute(null);
+        Assert.Contains("BPM: 120", _messageBox.LastMessage);
+    }
+
+    private class FakeOrchestrator : IAnalysisOrchestrator
+    {
+        public Func<AudioAnalysisReport> Result { get; set; } = () => new AudioAnalysisReport();
+        public Task<AudioAnalysisReport> RunAnalysisAsync(string filePath, BpmRangeProfile bpmProfile,
+            Action<double, string> progressCallback, CancellationToken cancellationToken = default)
+        {
+            try { return Task.FromResult(Result()); }
+            catch (Exception ex) { return Task.FromException<AudioAnalysisReport>(ex); }
+        }
+    }
+
+    private class FakeMessageBox : IMessageBoxService
+    {
+        public bool Confirm { get; set; }
+        public string LastMessage { get; private set; } = "";
+        public void ShowError(string message, string title = "Error") => LastMessage = message;
+        public void ShowInfo(string message, string title = "Information") => LastMessage = message;
+        public MessageBoxResult ShowQuestion(string message, string title = "Question") => MessageBoxResult.No;
+        public bool ShowConfirmation(string message, string title = "Confirm") { LastMessage = message; return Confirm; }
+    }
+
+    private class FakePlayback : IPlaybackController
+    {
+        public bool FailOnLoad { get; set; }
+        public TimeSpan Duration => TimeSpan.Zero;
+        public TimeSpan Position => TimeSpan.Zero;
+        public PlaybackState State => PlaybackState.Stopped;
+        public event Action<string>? StatusChanged { add { } remove { } }
+        public event Action<string, string>? PositionTextChanged { add { } remove { } }
+        public event EventHandler<PlaybackState>? PlaybackStateChanged { add { } remove { } }
+        public void LoadFile(string filePath) { if (FailOnLoad) throw new InvalidDataException("archivo dañado"); }
+        public void UnloadFile() { }
+        public void Play() { }
+        public void Pause() { }
+        public void Stop() { }
+        public void Seek(double positionInSeconds) { }
+        public void SetVolume(float volume) { }
+        public void UpdatePosition() { }
+        public AudioFileInfo? GetAudioFileInfo() => null;
+        public void Cleanup() { }
+    }
+
+    private class FakeFilePicker : IFilePickerService
+    {
+        public string? OpenFile(string filter, string title) => null;
+        public bool ValidateAudioFile(string filePath) => true;
+    }
+
+    private class FakeToneGenerator : IToneGeneratorService
+    {
+        public void Start(double frequency) { }
+        public void Stop() { }
+        public void SetFrequency(double frequency) { }
+        public void SetVolume(float volume) { }
+        public void StartScalePlayback(double bpm, bool[] scaleNotes, int tonicIndex) { }
+        public void UpdateBpm(double bpm) { }
+        public void StopScalePlayback() { }
+        public void Dispose() { }
+    }
+
+    private class FakeDependencies : IDependencyService
+    {
+        public bool IsFFmpegAvailable() => true;
+        public Task DownloadFFmpegAsync(IProgress<double> progress) => Task.CompletedTask;
+        public string GetFFmpegPath() => "";
+        public bool IsEssentiaAvailable() => true;
+        public Task DownloadEssentiaAsync(IProgress<double> progress) => Task.CompletedTask;
+        public string GetEssentiaPath() => "";
+    }
+
+    private class FakeUpdates : IUpdateService
+    {
+        public Task<UpdateInfo?> CheckForUpdatesAsync() => Task.FromResult<UpdateInfo?>(null);
+        public Task<string> DownloadUpdateAsync(IProgress<double> progress) => Task.FromResult("");
+        public void ApplyUpdateAndRestart(string downloadedFilePath) { }
+    }
+
+    private class FakeLogger : ILoggerService
+    {
+        public void Log(string message) { }
+        public void ClearLog() { }
+    }
+}

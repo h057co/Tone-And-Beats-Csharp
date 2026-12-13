@@ -1205,7 +1205,9 @@ public class MainViewModel : ViewModelBase
     {
         if (string.IsNullOrEmpty(FilePath)) return;
         
-        if (!double.TryParse(BpmText, out double bpm)) return;
+        // Guardar el BPM que el usuario ve (puede estar intercambiado o multiplicado)
+        if (_displayBpm <= 0) return;
+        double bpm = Math.Round(_displayBpm, 1);
         if (string.IsNullOrEmpty(KeyText) || KeyText == "--") return;
         
         var (hasMetadata, currentBpm, currentKey) = _metadataWriter.GetCurrentMetadata(FilePath);
