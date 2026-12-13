@@ -511,8 +511,8 @@ public class MainViewModel : ViewModelBase
             _hasSwappedKey = true;
         }
 
-        _showRelativeKey = false; // Reset to absolute view
         _keyIndex = Array.IndexOf(NoteNames, KeyText);
+        IsRelativeModeActive = false; // Reset to absolute view
         OnPropertyChanged(nameof(KeyDisplayText));
         OnPropertyChanged(nameof(CurrentTonicIndex));
         OnPropertyChanged(nameof(ScaleNotes));
@@ -1053,7 +1053,7 @@ public class MainViewModel : ViewModelBase
         _alternativeKey = "";
         _alternativeMode = "";
         _hasSwappedKey = false;
-        _showRelativeKey = false;
+        IsRelativeModeActive = false;
 
         BpmText = "--";
         AlternativeBpmText = "";
@@ -1182,7 +1182,7 @@ public class MainViewModel : ViewModelBase
             if (report.Key != "Unknown")
             {
                 _keyIndex = Array.IndexOf(NoteNames, report.Key);
-                _showRelativeKey = false;
+                IsRelativeModeActive = false;
                 OnPropertyChanged(nameof(KeyDisplayText));
                 OnPropertyChanged(nameof(ScaleNotes));
             }

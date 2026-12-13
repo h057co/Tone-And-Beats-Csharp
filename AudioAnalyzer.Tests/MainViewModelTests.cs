@@ -162,6 +162,21 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("Normal", _vm.StatusState);
     }
 
+    [Fact]
+    public async Task IntercambiarTonalidad_NotificaLaSalidaDelModoRelativo()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.ToggleKeyDisplay();
+        Assert.True(_vm.IsRelativeModeActive);
+
+        var notified = new List<string?>();
+        _vm.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+        _vm.SwapKeyValues();
+
+        Assert.False(_vm.IsRelativeModeActive);
+        Assert.Contains(nameof(MainViewModel.IsRelativeModeActive), notified);
+    }
+
     private class FakeOrchestrator : IAnalysisOrchestrator
     {
         public Func<AudioAnalysisReport> Result { get; set; } = () => new AudioAnalysisReport();
