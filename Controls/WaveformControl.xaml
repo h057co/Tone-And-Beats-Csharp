@@ -6,8 +6,7 @@
              xmlns:skia="clr-namespace:SkiaSharp.Views.WPF;assembly=SkiaSharp.Views.WPF"
              mc:Ignorable="d"
              d:DesignHeight="100" d:DesignWidth="600"
-             Background="{DynamicResource WaveformBackgroundBrush}"
-             Loaded="OnLoaded">
+             Background="{DynamicResource WaveformBackgroundBrush}">
     
     <Grid x:Name="RootGrid" MinHeight="0">
         <Grid.RowDefinitions>

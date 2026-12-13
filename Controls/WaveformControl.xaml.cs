@@ -34,6 +34,7 @@ public partial class WaveformControl : UserControl
     // Colores del tema
     private SKColor _activeColor = SKColors.DeepSkyBlue;
     private SKColor _inactiveColor = new SKColor(100, 100, 100);
+    private SKColor _playheadColor = new SKColor(255, 107, 107);
 
     // Debounce para resize
     private System.Windows.Threading.DispatcherTimer? _resizeDebounceTimer;
@@ -53,6 +54,7 @@ public partial class WaveformControl : UserControl
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
         SizeChanged += OnSizeChanged;
     }
 
@@ -62,11 +64,21 @@ public partial class WaveformControl : UserControl
         InitializePaints();
         UpdateTimeline();
         
-        ThemeManager.ThemeChanged += (s, args) => {
-            UpdateColorsFromResources();
-            InitializePaints();
-            SkiaCanvas?.InvalidateVisual();
-        };
+        // Loaded puede dispararse mas de una vez: nunca dejar dos suscripciones
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        ThemeManager.ThemeChanged += OnThemeChanged;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged(object? sender, ThemeChangedEventArgs e)
+    {
+        UpdateColorsFromResources();
+        InitializePaints();
+        SkiaCanvas?.InvalidateVisual();
     }
 
     private void UpdateColorsFromResources()
@@ -97,6 +109,9 @@ public partial class WaveformControl : UserControl
 
             if (Application.Current.Resources["TextSecondaryBrush"] is System.Windows.Media.SolidColorBrush textBrush)
                 _inactiveColor = new SKColor(textBrush.Color.R, textBrush.Color.G, textBrush.Color.B, 100);
+
+            if (Application.Current.Resources["PlayheadBrush"] is System.Windows.Media.SolidColorBrush playheadBrush)
+                _playheadColor = playheadBrush.Color.ToSkColor();
         }
         catch { }
 
@@ -118,7 +133,7 @@ public partial class WaveformControl : UserControl
         {
             Style = SKPaintStyle.Stroke,
             StrokeWidth = 2,
-            Color = new SKColor(255, 107, 107),
+            Color = _playheadColor,
             IsAntialias = true,
         };
 
