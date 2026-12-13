@@ -608,8 +608,7 @@ public class MainViewModel : ViewModelBase
             return;
         }
 
-        // Apply ducking (-6dB ≈ 0.5 volume)
-        _playbackController.SetVolume(0.5f);
+        ApplyPlaybackVolume();
 
         _toneGeneratorService.StartScalePlayback(_displayBpm, ScaleNotes, CurrentTonicIndex);
     }
@@ -618,8 +617,16 @@ public class MainViewModel : ViewModelBase
     {
         _toneGeneratorService.StopScalePlayback();
 
-        // Restore volume
-        _playbackController.SetVolume(1.0f);
+        ApplyPlaybackVolume();
+    }
+
+    /// <summary>
+    /// Aplica el volumen elegido por el usuario: 0 en silencio y a la mitad (-6 dB) mientras suena la escala.
+    /// </summary>
+    private void ApplyPlaybackVolume()
+    {
+        float volume = _isMuted ? 0f : _playbackVolume;
+        _playbackController.SetVolume(_isPlayingScale ? volume * 0.5f : volume);
     }
 
     public RelayCommand ToggleKeyboardCommand => _toggleKeyboardCommand ??= new RelayCommand(() => IsKeyboardOverlayVisible = !IsKeyboardOverlayVisible);
@@ -755,7 +762,7 @@ public class MainViewModel : ViewModelBase
                     _isMuted = false;
                     OnPropertyChanged(nameof(IsMuted));
                 }
-                _playbackController.SetVolume(_isMuted ? 0f : _playbackVolume);
+                ApplyPlaybackVolume();
                 OnPropertyChanged(nameof(MuteIcon));
                 OnPropertyChanged(nameof(VolumePercentText));
             }
@@ -769,7 +776,7 @@ public class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _isMuted, value))
             {
-                _playbackController.SetVolume(_isMuted ? 0f : _playbackVolume);
+                ApplyPlaybackVolume();
                 OnPropertyChanged(nameof(MuteIcon));
                 OnPropertyChanged(nameof(VolumePercentText));
             }
@@ -982,7 +989,7 @@ public class MainViewModel : ViewModelBase
             ResetAnalysisResults();
             FilePath = filePath;
             _playbackController.LoadFile(filePath);
-            _playbackController.SetVolume(IsMuted ? 0f : PlaybackVolume);
+            ApplyPlaybackVolume();
 
             FileName = Path.GetFileName(filePath);
             IsFileSelected = true;
@@ -1410,6 +1417,7 @@ public class MainViewModel : ViewModelBase
 
     public void Cleanup()
     {
+        _isPlayingScale = false;
         StopScalePlayback();
         _playbackController.PlaybackStateChanged -= OnPlaybackStateChanged;
         _playbackController.Cleanup();

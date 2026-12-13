@@ -252,6 +252,69 @@ public class MainViewModelTests : IDisposable
         Assert.Equal($"{headroom:F1} dB", _vm.HeadroomText);
     }
 
+    [Theory]
+    [InlineData("boton")]
+    [InlineData("cerrar")]
+    [InlineData("limpieza")]
+    public async Task PararLaEscala_DevuelveElVolumenDelUsuario(string como)
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.PlaybackVolume = 0.3f;
+        _vm.IsKeyboardOverlayVisible = true;
+
+        _vm.PlayScaleCommand.Execute(null);
+        Assert.True(_vm.IsPlayingScale);
+        Assert.Equal(0.15f, _playback.Volume, 3); // atenuado respecto al volumen del usuario
+
+        if (como == "boton") _vm.PlayScaleCommand.Execute(null);
+        else if (como == "cerrar") _vm.CloseKeyboardCommand.Execute(null);
+        else _vm.Cleanup();
+
+        Assert.Equal(0.3f, _playback.Volume, 3);
+        Assert.Equal(0.3f, _vm.PlaybackVolume, 3);
+    }
+
+    [Fact]
+    public async Task EscalaEnSilencio_SigueEnSilencio()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.ToggleMuteCommand.Execute(null);
+
+        _vm.PlayScaleCommand.Execute(null);
+        Assert.Equal(0f, _playback.Volume);
+        _vm.PlayScaleCommand.Execute(null);
+        Assert.Equal(0f, _playback.Volume);
+        Assert.True(_vm.IsMuted);
+    }
+
+    [Fact]
+    public async Task IntercambiosConLaEscalaSonando_NoAcumulanNiPierdenElVolumen()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.PlaybackVolume = 0.6f;
+        _vm.PlayScaleCommand.Execute(null);
+
+        _vm.SwapKeyValues();
+        _vm.SwapBpmValues();
+        _vm.ToggleKeyDisplay();
+        Assert.Equal(0.3f, _playback.Volume, 3);
+
+        _vm.PlayScaleCommand.Execute(null);
+        Assert.Equal(0.6f, _playback.Volume, 3);
+    }
+
+    [Fact]
+    public async Task CambiarElVolumenConLaEscalaSonando_SeRespetaAlParar()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.PlayScaleCommand.Execute(null);
+
+        _vm.PlaybackVolume = 0.4f;
+        Assert.Equal(0.2f, _playback.Volume, 3);
+        _vm.PlayScaleCommand.Execute(null);
+        Assert.Equal(0.4f, _playback.Volume, 3);
+    }
+
     [Fact]
     public void Loudness_SinMedicion_SigueMostrandoGuiones()
     {
@@ -300,7 +363,8 @@ public class MainViewModelTests : IDisposable
         public void Pause() { }
         public void Stop() { }
         public void Seek(double positionInSeconds) { }
-        public void SetVolume(float volume) { }
+        public float Volume { get; private set; } = 1f;
+        public void SetVolume(float volume) => Volume = volume;
         public void UpdatePosition() { }
         public AudioFileInfo? GetAudioFileInfo() => null;
         public void Cleanup() { }
