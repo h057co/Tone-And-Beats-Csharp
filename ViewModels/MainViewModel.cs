@@ -1122,6 +1122,7 @@ public class MainViewModel : ViewModelBase
         KeyText = "...";
         ModeText = "";
         StatusText = "Analizando audio...";
+        StatusState = "Normal";
 
         _analysisCts?.Dispose();
         _analysisCts = new CancellationTokenSource();
@@ -1138,6 +1139,11 @@ public class MainViewModel : ViewModelBase
                 AnalysisProgress = p;
                 AnalysisStageText = stage;
             }, _analysisCts.Token);
+
+            // El pipeline captura sus errores y devuelve un informe vacío: no es un análisis completo
+            if (report.Bpm <= 0 && report.Key == "Unknown" && !(report.Waveform?.Duration > 0))
+                throw new InvalidDataException("no se pudo leer audio del archivo.");
+
             _bpmAnalysisResult = report.BpmResult;
             
             if (_bpmAnalysisResult != null)
@@ -1194,13 +1200,16 @@ public class MainViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
+            ResetAnalysisResults();
             StatusText = "Análisis cancelado por el usuario.";
             StatusState = "Normal";
             _logger.Log("ExecuteAnalyze - Análisis cancelado por el usuario.");
         }
         catch (Exception ex)
         {
+            ResetAnalysisResults();
             StatusText = $"Error en análisis: {ex.Message}";
+            StatusState = "Error";
             _logger.Log($"ExecuteAnalyze - Error: {ex.Message}");
         }
         finally

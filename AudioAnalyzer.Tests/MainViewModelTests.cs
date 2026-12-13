@@ -117,6 +117,51 @@ public class MainViewModelTests : IDisposable
         Assert.Equal("Error", _vm.StatusState);
     }
 
+    [Fact]
+    public async Task AnalisisConExcepcion_LimpiaYMarcaError()
+    {
+        await LoadAndAnalyzeAsync();
+        _orchestrator.Result = () => throw new InvalidOperationException("fallo simulado");
+        await AnalyzeAsync();
+        AssertSinResultados();
+        Assert.Equal("Error", _vm.StatusState);
+        Assert.Contains("fallo simulado", _vm.StatusText);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // archivo con cabecera válida pero 0 muestras: waveform vacío, no nulo
+    public async Task AnalisisSinNingunResultado_NoSeAnunciaComoCompleto(bool waveformVacio)
+    {
+        _orchestrator.Result = () => new AudioAnalysisReport { Waveform = waveformVacio ? new WaveformData() : null };
+        // El pipeline captura sus errores y devuelve un informe vacío en lugar de lanzar
+        _vm.LoadAudioFile(_wav);
+        await AnalyzeAsync();
+        AssertSinResultados();
+        Assert.Equal("Error", _vm.StatusState);
+    }
+
+    [Fact]
+    public async Task AnalisisCancelado_NoDejaPuntosSuspensivos()
+    {
+        _vm.LoadAudioFile(_wav);
+        _orchestrator.Result = () => throw new OperationCanceledException();
+        await AnalyzeAsync();
+        AssertSinResultados();
+        Assert.Equal("Normal", _vm.StatusState);
+    }
+
+    [Fact]
+    public async Task AnalisisCorrectoTrasUnError_VuelveAEstadoNormal()
+    {
+        _vm.LoadAudioFile(_wav);
+        await AnalyzeAsync();
+        _orchestrator.Result = () => FullReport();
+        await AnalyzeAsync();
+        Assert.True(_vm.HasAnalysisResults);
+        Assert.Equal("Normal", _vm.StatusState);
+    }
+
     private class FakeOrchestrator : IAnalysisOrchestrator
     {
         public Func<AudioAnalysisReport> Result { get; set; } = () => new AudioAnalysisReport();
