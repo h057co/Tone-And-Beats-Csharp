@@ -22,7 +22,7 @@
     <SolidColorBrush x:Key="HeaderBackgroundBrush" Color="#E8E8E8"/>
     
     <SolidColorBrush x:Key="ButtonBackgroundBrush" Color="{StaticResource PrimaryAccentColor}"/>
-    <SolidColorBrush x:Key="ButtonForegroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ButtonForegroundBrush" Color="#000000"/>
     <SolidColorBrush x:Key="ButtonHoverBrush" Color="#2980B9"/>
     <SolidColorBrush x:Key="ButtonDisabledBrush" Color="#CCCCCC"/>
     

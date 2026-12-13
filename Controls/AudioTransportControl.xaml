@@ -15,7 +15,7 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding CurrentPlaybackState}" Value="Playing">
                                     <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
                                     <Setter Property="FontWeight" Value="Bold"/>
                                     <Setter Property="BorderBrush" Value="White"/>
                                 </DataTrigger>
@@ -29,7 +29,7 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding CurrentPlaybackState}" Value="Paused">
                                     <Setter Property="Background" Value="{DynamicResource SecondaryAccentBrush}"/>
-                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
                                     <Setter Property="FontWeight" Value="Bold"/>
                                     <Setter Property="BorderBrush" Value="White"/>
                                 </DataTrigger>
@@ -59,6 +59,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Command="{Binding ToggleMuteCommand}" 
                             Content="{Binding MuteIcon}" 
+                            Foreground="{DynamicResource ForegroundBrush}"
                             Background="Transparent" BorderThickness="0" 
                             FontSize="13" Cursor="Hand"
                             Padding="2,0" Margin="0,0,4,0"

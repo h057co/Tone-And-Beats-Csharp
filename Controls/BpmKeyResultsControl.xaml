@@ -132,7 +132,7 @@
                              <Style.Triggers>
                                  <DataTrigger Binding="{Binding IsSwapped}" Value="True">
                                      <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                     <Setter Property="Foreground" Value="White"/>
+                                     <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundBrush}"/>
                                  </DataTrigger>
                                  <Trigger Property="IsMouseOver" Value="True">
                                      <Setter Property="Opacity" Value="0.75"/>
