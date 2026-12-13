@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AudioAnalyzer.Interfaces;
@@ -16,6 +17,7 @@ namespace AudioAnalyzer.Services
     {
         private const string RepoOwner = "h057co";
         private const string RepoName = "Tone-And-Beats-Csharp";
+        private const string ExecutableName = "ToneAndBeatsByHostility.exe";
         private const string GitHubApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
         
         private readonly HttpClient _httpClient;
@@ -35,47 +37,7 @@ namespace AudioAnalyzer.Services
             try
             {
                 var response = await _httpClient.GetStringAsync(GitHubApiUrl);
-                using var doc = JsonDocument.Parse(response);
-                var root = doc.RootElement;
-
-                var tagName = root.GetProperty("tag_name").GetString()?.TrimStart('v');
-                if (string.IsNullOrEmpty(tagName)) return null;
-
-                var currentVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3);
-                
-                if (IsNewerVersion(tagName, currentVersion))
-                {
-                    var assets = root.GetProperty("assets");
-                    var exeAssets = assets.EnumerateArray()
-                        .Where(a => a.GetProperty("name").GetString()?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true)
-                        .ToList();
-
-                    // Prioritize standalone executable over installer packages to avoid replacing app with installer
-                    var exeAsset = exeAssets.FirstOrDefault(a => 
-                        string.Equals(a.GetProperty("name").GetString(), "ToneAndBeatsByHostility.exe", StringComparison.OrdinalIgnoreCase));
-
-                    if (exeAsset.ValueKind == JsonValueKind.Undefined)
-                    {
-                        exeAsset = exeAssets.FirstOrDefault(a => 
-                            !a.GetProperty("name").GetString()!.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
-                            !a.GetProperty("name").GetString()!.Contains("Install", StringComparison.OrdinalIgnoreCase));
-                    }
-
-                    if (exeAsset.ValueKind == JsonValueKind.Undefined && exeAssets.Count > 0)
-                    {
-                        exeAsset = exeAssets[0];
-                    }
-
-                    if (exeAsset.ValueKind == JsonValueKind.Undefined) return null;
-
-                    return new UpdateInfo(
-                        Version: tagName,
-                        ReleaseNotes: root.GetProperty("body").GetString() ?? "",
-                        DownloadUrl: exeAsset.GetProperty("browser_download_url").GetString() ?? "",
-                        HtmlUrl: root.GetProperty("html_url").GetString() ?? "",
-                        PublishedAt: root.GetProperty("published_at").GetDateTime()
-                    );
-                }
+                return ParseRelease(response, Assembly.GetExecutingAssembly().GetName().Version?.ToString(3));
             }
             catch (Exception ex)
             {
@@ -85,22 +47,54 @@ namespace AudioAnalyzer.Services
             return null;
         }
 
+        public static UpdateInfo? ParseRelease(string json, string? currentVersion)
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            var tagName = root.GetProperty("tag_name").GetString()?.TrimStart('v');
+            if (string.IsNullOrEmpty(tagName) || !IsNewerVersion(tagName, currentVersion)) return null;
+
+            // Solo el ejecutable suelto: un instalador no puede sustituir al archivo de la app
+            var exeAsset = root.GetProperty("assets").EnumerateArray().FirstOrDefault(a =>
+                string.Equals(a.GetProperty("name").GetString(), ExecutableName, StringComparison.OrdinalIgnoreCase));
+            if (exeAsset.ValueKind == JsonValueKind.Undefined)
+            {
+                LoggerService.Log($"UpdateService - La versión {tagName} no incluye {ExecutableName}");
+                return null;
+            }
+
+            // GitHub publica el hash como "sha256:..." (las versiones antiguas no lo tienen)
+            var digest = exeAsset.TryGetProperty("digest", out var d) ? d.GetString() : null;
+
+            return new UpdateInfo(
+                Version: tagName,
+                ReleaseNotes: root.GetProperty("body").GetString() ?? "",
+                DownloadUrl: exeAsset.GetProperty("browser_download_url").GetString() ?? "",
+                HtmlUrl: root.GetProperty("html_url").GetString() ?? "",
+                PublishedAt: root.GetProperty("published_at").GetDateTime(),
+                Sha256: digest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true ? digest[7..] : null
+            );
+        }
+
         public async Task<string> DownloadUpdateAsync(IProgress<double> progress)
         {
             var updateInfo = await CheckForUpdatesAsync();
             if (updateInfo == null) throw new InvalidOperationException("No update available to download.");
 
-            var tempFilePath = Path.Combine(Path.GetTempPath(), $"ToneAndBeats_Update_{updateInfo.Version}.exe");
+            var tempFilePath = Path.Combine(Path.GetTempPath(), $"ToneAndBeats_Update_{updateInfo.Version}_{Guid.NewGuid():N}.exe");
 
-            using (var response = await _httpClient.GetAsync(updateInfo.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
+            try
             {
-                response.EnsureSuccessStatusCode();
-
-                var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-                using (var contentStream = await response.Content.ReadAsStreamAsync())
-                using (var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
+                using (var response = await _httpClient.GetAsync(updateInfo.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
                 {
-                    var buffer = new byte[8192];
+                    response.EnsureSuccessStatusCode();
+
+                    var totalBytes = response.Content.Headers.ContentLength ?? -1L;
+                    using var contentStream = await response.Content.ReadAsStreamAsync();
+                    using var fileStream = new FileStream(tempFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
+
+                    var buffer = new byte[81920];
                     var totalRead = 0L;
                     int read;
 
@@ -109,52 +103,71 @@ namespace AudioAnalyzer.Services
                         await fileStream.WriteAsync(buffer, 0, read);
                         totalRead += read;
 
-                        if (totalBytes != -1)
+                        if (totalBytes > 0)
                         {
                             progress.Report((double)totalRead / totalBytes * 100);
                         }
                     }
                 }
+
+                await Task.Run(() => ValidateDownload(tempFilePath, updateInfo.Sha256));
+                return tempFilePath;
+            }
+            catch
+            {
+                try { File.Delete(tempFilePath); } catch (IOException) { }
+                throw;
+            }
+        }
+
+        private static void ValidateDownload(string path, string? expectedSha256)
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                if (stream.ReadByte() != 'M' || stream.ReadByte() != 'Z')
+                    throw new InvalidDataException("La descarga está vacía o no es un programa de Windows.");
             }
 
-            return tempFilePath;
+            if (expectedSha256 != null && !string.Equals(ComputeSha256(path), expectedSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("La descarga no coincide con la publicada en GitHub.");
+        }
+
+        private static string ComputeSha256(string path)
+        {
+            using var stream = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(stream));
         }
 
         public void ApplyUpdateAndRestart(string downloadedFilePath)
         {
-            var currentExe = Process.GetCurrentProcess().MainModule?.FileName;
-            if (string.IsNullOrEmpty(currentExe)) return;
+            var currentExe = Environment.ProcessPath ?? throw new InvalidOperationException("No se encontró el ejecutable de la aplicación.");
+            var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ToneAndBeats");
+            Directory.CreateDirectory(dataDir);
 
-            var pid = Process.GetCurrentProcess().Id;
-            
-            // Script de PowerShell para esperar a que el proceso actual muera, reemplazar el archivo y reiniciar.
-            var script = $@"
-$pid = {pid}
-$source = '{downloadedFilePath}'
-$dest = '{currentExe}'
+            // Solo se piden permisos de administrador si la carpeta de la app los necesita (p. ej. Archivos de programa)
+            var elevated = !UpdateInstaller.CanWriteTo(Path.GetDirectoryName(currentExe)!);
 
-while (Get-Process -Id $pid -ErrorAction SilentlyContinue) {{ Start-Sleep -Milliseconds 100 }}
+            var scriptPath = Path.Combine(Path.GetTempPath(), $"ToneAndBeats_Update_{Guid.NewGuid():N}.ps1");
+            UpdateInstaller.WriteScript(scriptPath, UpdateInstaller.BuildScript(new UpdateInstallPlan(
+                Environment.ProcessId, downloadedFilePath, currentExe, ComputeSha256(downloadedFilePath),
+                Path.Combine(dataDir, "update.log"), elevated)));
 
-Move-Item -Path $source -Destination $dest -Force
-Start-Process -FilePath $dest
-";
+            LoggerService.Log($"UpdateService - Instalando {downloadedFilePath} (administrador: {elevated})");
 
-            var scriptPath = Path.Combine(Path.GetTempPath(), "apply_update.ps1");
-            File.WriteAllText(scriptPath, script);
-
+            // Si el usuario rechaza el permiso, Start lanza una excepción y la app sigue abierta
             Process.Start(new ProcessStartInfo
             {
                 FileName = "powershell.exe",
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
                 UseShellExecute = true,
-                Verb = "runas",
-                CreateNoWindow = true
+                Verb = elevated ? "runas" : "",
+                WindowStyle = ProcessWindowStyle.Hidden
             });
 
             Environment.Exit(0);
         }
 
-        private bool IsNewerVersion(string latestVersion, string? currentVersion)
+        private static bool IsNewerVersion(string latestVersion, string? currentVersion)
         {
             if (string.IsNullOrEmpty(currentVersion)) return true;
             if (Version.TryParse(latestVersion, out var latest) && Version.TryParse(currentVersion, out var current))

@@ -92,7 +92,16 @@ public partial class AboutWindow : Window
 
         if (UpdateActionButton.Content.ToString() == "[ REINICIAR ]")
         {
-            _updateService?.ApplyUpdateAndRestart(_downloadedPath);
+            try
+            {
+                _updateService?.ApplyUpdateAndRestart(_downloadedPath);
+            }
+            catch (Exception ex)
+            {
+                UpdateStatusText.Text = "ESTADO: ACTUALIZACIÓN NO INSTALADA";
+                UpdateDetailsText.Text = "NO SE CAMBIÓ NADA. PULSA REINICIAR PARA REINTENTAR";
+                LoggerService.Log($"AboutWindow.ApplyUpdate - Error: {ex.Message}");
+            }
             return;
         }
 

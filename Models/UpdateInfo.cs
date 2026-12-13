@@ -7,6 +7,7 @@ namespace AudioAnalyzer.Models
         string ReleaseNotes,
         string DownloadUrl,
         string HtmlUrl,
-        DateTime PublishedAt
+        DateTime PublishedAt,
+        string? Sha256 = null
     );
 }
