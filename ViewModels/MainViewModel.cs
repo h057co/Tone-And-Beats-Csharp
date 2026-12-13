@@ -306,7 +306,7 @@ public class MainViewModel : ViewModelBase
         return $"SAMPLE RATE: {_currentAudioInfo.SampleRate} Hz | BIT DEPTH: {_currentAudioInfo.BitDepth}-bit | CHANNELS: {_currentAudioInfo.ChannelsDisplay}";
     }
 
-    private string _headroomText = "-. - dB";
+    private string _headroomText = "--";
     public string HeadroomText
     {
         get => _headroomText;
@@ -977,8 +977,9 @@ public class MainViewModel : ViewModelBase
                 return;
             }
 
+            // Antes de abrir el archivo: si la carga falla tampoco deben quedar datos del anterior
+            ResetAnalysisResults();
             FilePath = filePath;
-            HasAnalysisResults = false;
             _playbackController.LoadFile(filePath);
             _playbackController.SetVolume(IsMuted ? 0f : PlaybackVolume);
 
@@ -1023,25 +1024,6 @@ public class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(AudioInfoSummary));
             }
 
-            BpmText = "--";
-            KeyText = "--";
-            ModeText = "";
-            BpmConfidence = "";
-            KeyConfidence = "";
-            WaveformData = null;
-            
-            _originalBpm = 0;
-            _displayBpm = 0;
-            _bpmAnalysisResult = null;
-            _originalAlternativeBpm = 0;
-            _hasSwappedBpm = false;
-            _keyIndex = -1;
-            _showRelativeKey = false;
-            OnPropertyChanged(nameof(BpmDisplayText));
-            OnPropertyChanged(nameof(IsBpmModified));
-            OnPropertyChanged(nameof(CanSwapBpm));
-            OnPropertyChanged(nameof(KeyDisplayText));
-
             WaveformPosition = 0;
             CurrentPlaybackState = NAudio.Wave.PlaybackState.Stopped;
             StatusText = "Archivo cargado. Listo para analizar.";
@@ -1051,7 +1033,51 @@ public class MainViewModel : ViewModelBase
         {
             _messageBoxService.ShowError($"Error al cargar archivo: {ex.Message}");
             StatusText = "Error al cargar archivo.";
+            StatusState = "Error";
         }
+    }
+
+    /// <summary>
+    /// Deja todos los resultados de análisis en su estado inicial.
+    /// </summary>
+    private void ResetAnalysisResults()
+    {
+        _originalBpm = 0;
+        _displayBpm = 0;
+        _bpmAnalysisResult = null;
+        _originalAlternativeBpm = 0;
+        _hasSwappedBpm = false;
+        _keyIndex = -1;
+        _originalKey = "";
+        _originalMode = "";
+        _alternativeKey = "";
+        _alternativeMode = "";
+        _hasSwappedKey = false;
+        _showRelativeKey = false;
+
+        BpmText = "--";
+        AlternativeBpmText = "";
+        BpmConfidence = "";
+        KeyText = "--";
+        ModeText = "";
+        KeyConfidence = "";
+        KeyConfidenceValue = 0;
+        TuningText = "";
+        IsTuningOff = false;
+        LoudnessResult = null;
+        HeadroomText = "--";
+        WaveformData = null;
+        HasAnalysisResults = false;
+        IsSaveMetadataEnabled = false;
+
+        OnPropertyChanged(nameof(BpmDisplayText));
+        OnPropertyChanged(nameof(IsBpmModified));
+        OnPropertyChanged(nameof(IsSwapped));
+        OnPropertyChanged(nameof(IsBpmSwapped));
+        OnPropertyChanged(nameof(CanSwapBpm));
+        OnPropertyChanged(nameof(KeyDisplayText));
+        OnPropertyChanged(nameof(CurrentTonicIndex));
+        OnPropertyChanged(nameof(ScaleNotes));
     }
 
     private void ExecutePlay()

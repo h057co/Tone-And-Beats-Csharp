@@ -80,6 +80,43 @@ public class MainViewModelTests : IDisposable
         Assert.Contains("BPM: 120", _messageBox.LastMessage);
     }
 
+    private void AssertSinResultados()
+    {
+        Assert.Null(_vm.LoudnessResult);
+        Assert.Equal("--", _vm.LoudnessIntegratedDisplay);
+        Assert.Equal("--", _vm.HeadroomText);
+        Assert.Equal("--", _vm.BpmDisplayText);
+        Assert.Equal("--", _vm.KeyDisplayText);
+        Assert.Equal("", _vm.AlternativeBpmText);
+        Assert.Equal("", _vm.TuningText);
+        Assert.False(_vm.IsTuningOff);
+        Assert.Equal(0, _vm.KeyConfidenceValue);
+        Assert.False(_vm.CanSwapBpm);
+        Assert.False(_vm.IsSaveMetadataEnabled);
+        Assert.False(_vm.HasAnalysisResults);
+
+        _vm.SwapKeyValues(); // la tonalidad alternativa anterior no debe reaparecer
+        Assert.Equal("--", _vm.KeyDisplayText);
+    }
+
+    [Fact]
+    public async Task CargarOtroArchivo_LimpiaLosResultadosAnteriores()
+    {
+        await LoadAndAnalyzeAsync();
+        _vm.LoadAudioFile(_wav);
+        AssertSinResultados();
+    }
+
+    [Fact]
+    public async Task CargarArchivoDanado_NoConservaResultadosDelAnterior()
+    {
+        await LoadAndAnalyzeAsync();
+        _playback.FailOnLoad = true;
+        _vm.LoadAudioFile(_wav);
+        AssertSinResultados();
+        Assert.Equal("Error", _vm.StatusState);
+    }
+
     private class FakeOrchestrator : IAnalysisOrchestrator
     {
         public Func<AudioAnalysisReport> Result { get; set; } = () => new AudioAnalysisReport();
