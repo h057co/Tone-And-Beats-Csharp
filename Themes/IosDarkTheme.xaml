@@ -27,6 +27,9 @@
     <SolidColorBrush x:Key="ButtonDisabledBrush" Color="#39393D"/>
     
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#8E8E93"/>
+    <SolidColorBrush x:Key="ToolTipBackgroundBrush" Color="#2C2C2E"/>
+    <SolidColorBrush x:Key="ToolTipForegroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#5A5A5E"/>
     <SolidColorBrush x:Key="KeyForegroundBrush" Color="{StaticResource SecondaryAccentColor}"/>
     <SolidColorBrush x:Key="TitleBrush" Color="{StaticResource PrimaryAccentColor}"/>
     <SolidColorBrush x:Key="TitleBarButtonHoverBrush" Color="#33FFFFFF"/>
