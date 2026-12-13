@@ -20,7 +20,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="TONE&amp;BEATS.EXE" 
-                           Foreground="White" 
+                           Foreground="{DynamicResource ForegroundBrush}" 
                            FontSize="16"
                            FontWeight="ExtraBold"
                            FontFamily="{DynamicResource TerminalFont}"
