@@ -113,7 +113,7 @@ public class BpmDetector : IBpmDetectorService
     }
 
 
-    public async Task<AudioAnalyzer.Models.BpmAnalysisResult?> DetectFullAnalysisAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto)
+    public async Task<AudioAnalyzer.Models.BpmAnalysisResult?> DetectFullAnalysisAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -136,18 +136,25 @@ public class BpmDetector : IBpmDetectorService
             progress?.Report(30);
 
             // 2. Essentia Analysis
-            var result = await _essentiaWrapper.AnalyzeAsync(analysisPath);
-            
-            // Cleanup
-            if (tempFile != null && File.Exists(tempFile)) 
+            BpmAnalysisResult? result;
+            try
             {
-                try { File.Delete(tempFile); } catch { }
+                cancellationToken.ThrowIfCancellationRequested();
+                result = await _essentiaWrapper.AnalyzeAsync(analysisPath, cancellationToken);
+            }
+            finally
+            {
+                // Cleanup
+                if (tempFile != null && File.Exists(tempFile)) 
+                {
+                    try { File.Delete(tempFile); } catch { }
+                }
             }
 
             if (result == null || result.PrimaryBpm <= 0)
             {
                 LoggerService.Log("BpmDetector.DetectFullAnalysisAsync - Essentia returned null/zero, falling back to legacy engine");
-                var (legacyBpm, legacyAlt) = await DetectLegacyAsync(filePath, progress, profile);
+                var (legacyBpm, legacyAlt) = await DetectLegacyAsync(filePath, progress, profile, cancellationToken);
                 if (legacyBpm > 0)
                 {
                     return new BpmAnalysisResult
@@ -207,6 +214,10 @@ public class BpmDetector : IBpmDetectorService
             progress?.Report(100);
             return result;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             LoggerService.Log($"BpmDetector.DetectFullAnalysisAsync failed: {ex.Message}");
@@ -214,10 +225,10 @@ public class BpmDetector : IBpmDetectorService
         }
     }
 
-    private async Task<(double PrimaryBpm, double AlternativeBpm)> DetectLegacyAsync(string filePath, IProgress<int>? progress, BpmRangeProfile profile)
+    private async Task<(double PrimaryBpm, double AlternativeBpm)> DetectLegacyAsync(string filePath, IProgress<int>? progress, BpmRangeProfile profile, CancellationToken cancellationToken = default)
     {
-        var (monoSamples, sampleRate) = new AudioDataProvider().LoadMono(filePath);
-        return await Task.Run(() => DetectBpmFromSamples(monoSamples, sampleRate, progress, profile));
+        var (monoSamples, sampleRate) = new AudioDataProvider().LoadMono(filePath, cancellationToken);
+        return await Task.Run(() => DetectBpmFromSamples(monoSamples, sampleRate, progress, profile, cancellationToken), cancellationToken);
     }
 
     public async Task<(double PrimaryBpm, double AlternativeBpm)> DetectBpmAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto)
@@ -243,7 +254,7 @@ public class BpmDetector : IBpmDetectorService
     /// Core BPM detection logic operating on pre-loaded mono samples.
     /// No file I/O occurs in this method.
     /// </summary>
-    private (double PrimaryBpm, double AlternativeBpm) DetectBpmFromSamples(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto)
+    private (double PrimaryBpm, double AlternativeBpm) DetectBpmFromSamples(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -257,12 +268,14 @@ public class BpmDetector : IBpmDetectorService
             }
 
             progress?.Report(15);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // === Step 1: SoundTouch quick BPM (USAR AUDIO ORIGINAL) ===
             double soundTouchBpm = DetectWithSoundTouchFromSamples(monoSamples, sampleRate);
             LoggerService.Log($"BpmDetector - SoundTouch quick estimate: {soundTouchBpm}");
 
             progress?.Report(35);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // === Step 2: Select analysis segment (USAR AUDIO ORIGINAL) ===
             double initialBpm = soundTouchBpm > 0 ? soundTouchBpm : 120;
@@ -270,12 +283,14 @@ public class BpmDetector : IBpmDetectorService
             LoggerService.Log($"BpmDetector - Analysis segment: {segment.Length} samples ({segment.Length / (double)sampleRate:F1}s)");
 
             progress?.Report(45);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // ── Step 3: TransientGrid (sin cambios) ─────────────────────────
             LoggerService.Log("BpmDetector - Aplicando filtro High-Pass al segmento para el analisis de transientes...");
             var transientSegment = ApplyTransientEnhancementFilter(segment);
             
             var (gridBpm, gridConfidence, allGridCandidates) = _waveformAnalyzer.DetectBpmByTransientGrid(transientSegment, sampleRate);
+            cancellationToken.ThrowIfCancellationRequested();
             LoggerService.Log($"[TransientGrid] {gridBpm:F1} BPM (conf: {gridConfidence:F2})");
 
             // ── Step 3.5: SpectralFlux — NUEVO v1.0.7 ───────────────────────
@@ -309,6 +324,7 @@ public class BpmDetector : IBpmDetectorService
             }
 
             progress?.Report(80);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // ── Step 4: Voto de tres fuentes → BPM final ────────────────────
             double finalBpm = VoteThreeSources(
@@ -433,6 +449,10 @@ public class BpmDetector : IBpmDetectorService
 
             progress?.Report(100);
             return (finalBpm, altBpm);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

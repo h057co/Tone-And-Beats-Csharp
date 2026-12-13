@@ -23,16 +23,16 @@ public class KeyDetector : IKeyDetector
         });
     }
 
-    public async Task<KeyDetectionResult> DetectKeyAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null)
+    public async Task<KeyDetectionResult> DetectKeyAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
-        return await Task.Run(() => DetectKeyFromSamples(monoSamples, sampleRate, progress));
+        return await Task.Run(() => DetectKeyFromSamples(monoSamples, sampleRate, progress, cancellationToken), cancellationToken);
     }
 
     /// <summary>
     /// Core key detection logic operating on pre-loaded mono samples.
     /// No file I/O occurs in this method.
     /// </summary>
-    private KeyDetectionResult DetectKeyFromSamples(float[] monoSamples, int sampleRate, IProgress<int>? progress = null)
+    private KeyDetectionResult DetectKeyFromSamples(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
         const int MaxAnalysisSeconds = 30;
 
@@ -69,6 +69,7 @@ public class KeyDetector : IKeyDetector
                 double[] ratios = { 0.20, 0.35, 0.50, 0.65, 0.80 };
                 for (int s = 0; s < ratios.Length; s++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     double ratio = ratios[s];
                     int centerOffset = (int)(monoSamples.Length * ratio);
                     int startOffset = centerOffset - (segmentLength / 2);
@@ -93,6 +94,7 @@ public class KeyDetector : IKeyDetector
             }
             else
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 pcp = ComputePitchClassProfile(monoSamples, sampleRate, tuningOffset);
                 progress?.Report(80);
             }
@@ -105,6 +107,10 @@ public class KeyDetector : IKeyDetector
             string altName = $"{NoteNames[alternative.keyIndex]} {(alternative.mode == 0 ? "Major" : "Minor")}";
             
             return new KeyDetectionResult(keyName, best.correlation, tuningOffset * 100, altName);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

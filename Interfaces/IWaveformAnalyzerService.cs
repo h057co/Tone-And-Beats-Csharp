@@ -10,5 +10,5 @@ public interface IWaveformAnalyzerService
     /// <summary>
     /// Analyzes waveform from pre-loaded mono samples (avoids redundant file I/O).
     /// </summary>
-    Task<WaveformData> AnalyzeAsync(float[] monoSamples, int sampleRate, double? globalBpm = null, IProgress<int>? progress = null);
+    Task<WaveformData> AnalyzeAsync(float[] monoSamples, int sampleRate, double? globalBpm = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default);
 }

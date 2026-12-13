@@ -14,7 +14,7 @@ public interface IAudioAnalysisPipeline
     /// Analyzes audio file end-to-end (BPM, Key, Waveform, Loudness).
     /// Handles the orchestration logic, including waveform re-analysis with detected BPM.
     /// </summary>
-    Task<AudioAnalysisReport> AnalyzeAudioAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto);
+    Task<AudioAnalysisReport> AnalyzeAudioAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

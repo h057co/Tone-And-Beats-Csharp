@@ -804,10 +804,11 @@ public class MainViewModel : ViewModelBase
     {
         if (IsAnalyzingInProgress && _analysisCts != null)
         {
-            _analysisCts.Cancel();
             StatusText = "Cancelando análisis...";
+            AnalysisStageText = ">_ CANCELANDO ANÁLISIS...";
             StatusState = "Normal";
             _logger.Log("MainViewModel.CancelAnalysisCommand - Cancel requested by user.");
+            _analysisCts.Cancel(); // al final: el análisis puede cerrarse aquí mismo y escribir el estado definitivo
         }
     });
 
@@ -1201,7 +1202,8 @@ public class MainViewModel : ViewModelBase
         catch (OperationCanceledException)
         {
             ResetAnalysisResults();
-            StatusText = "Análisis cancelado por el usuario.";
+            AnalysisProgress = 0;
+            StatusText = "Análisis cancelado.";
             StatusState = "Normal";
             _logger.Log("ExecuteAnalyze - Análisis cancelado por el usuario.");
         }

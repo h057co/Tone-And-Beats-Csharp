@@ -4,5 +4,5 @@ namespace AudioAnalyzer.Interfaces;
 
 public interface ILoudnessAnalyzerService
 {
-    Task<LoudnessResult> AnalyzeAsync(string filePath, IProgress<int>? progress = null);
+    Task<LoudnessResult> AnalyzeAsync(string filePath, IProgress<int>? progress = null, CancellationToken cancellationToken = default);
 }

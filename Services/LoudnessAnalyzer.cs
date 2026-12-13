@@ -14,12 +14,13 @@ public class LoudnessAnalyzer : ILoudnessAnalyzerService
         _dependencyService = dependencyService;
     }
 
-    public async Task<LoudnessResult> AnalyzeAsync(string filePath, IProgress<int>? progress = null)
+    public async Task<LoudnessResult> AnalyzeAsync(string filePath, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
         var result = new LoudnessResult();
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             LoggerService.Log("LoudnessAnalyzer.AnalyzeAsync - Starting for: " + filePath);
             progress?.Report(10);
 
@@ -60,12 +61,11 @@ public class LoudnessAnalyzer : ILoudnessAnalyzerService
             process.BeginErrorReadLine();
 
             // Wait for exit or timeout (3 minutes)
-            var exited = await Task.Run(() => process.WaitForExit(180000));
+            var exited = await process.WaitForExitOrKillAsync(TimeSpan.FromMinutes(3), cancellationToken);
             
             if (!exited)
             {
                 LoggerService.Log("LoudnessAnalyzer - FFmpeg timed out");
-                try { process.Kill(); } catch { }
             }
 
             var fullOutput = outputBuilder.ToString() + errorBuilder.ToString();
@@ -78,6 +78,10 @@ public class LoudnessAnalyzer : ILoudnessAnalyzerService
             progress?.Report(100);
 
             LoggerService.Log($"LoudnessAnalyzer - Final Result: Integrated={result.IntegratedLufs} LUFS, LRA={result.LoudnessRange} LU, TP={result.TruePeak} dBFS");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (FileNotFoundException ex)
         {

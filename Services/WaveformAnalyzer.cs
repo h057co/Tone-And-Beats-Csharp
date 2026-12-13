@@ -24,9 +24,9 @@ public class WaveformAnalyzer : IWaveformAnalyzerService
         return await Task.Run(() => Analyze(filePath, globalBpm));
     }
 
-    public async Task<WaveformData> AnalyzeAsync(float[] monoSamples, int sampleRate, double? globalBpm = null, IProgress<int>? progress = null)
+    public async Task<WaveformData> AnalyzeAsync(float[] monoSamples, int sampleRate, double? globalBpm = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
-        return await Task.Run(() => AnalyzeFromSamples(monoSamples, sampleRate, globalBpm));
+        return await Task.Run(() => AnalyzeFromSamples(monoSamples, sampleRate, globalBpm, cancellationToken), cancellationToken);
     }
 
     public WaveformData Analyze(string filePath, double? globalBpm = null)
@@ -40,7 +40,7 @@ public class WaveformAnalyzer : IWaveformAnalyzerService
     /// Core waveform analysis operating on pre-loaded mono samples.
     /// No file I/O occurs in this method.
     /// </summary>
-    private WaveformData AnalyzeFromSamples(float[] samples, int sampleRate, double? globalBpm = null)
+    private WaveformData AnalyzeFromSamples(float[] samples, int sampleRate, double? globalBpm = null, CancellationToken cancellationToken = default)
     {
         LoggerService.Log($"WaveformAnalyzer.AnalyzeFromSamples - {samples.Length} samples @ {sampleRate}Hz");
 
@@ -50,6 +50,7 @@ public class WaveformAnalyzer : IWaveformAnalyzerService
         var beatPositions = new List<double>();
         LoggerService.Log($"WaveformAnalyzer.AnalyzeFromSamples - Beat positions simplificado");
 
+        cancellationToken.ThrowIfCancellationRequested();
         var energyData = GetEnergySections(samples, sampleRate);
         LoggerService.Log($"WaveformAnalyzer.AnalyzeFromSamples - Energy sections completado");
 

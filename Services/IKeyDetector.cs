@@ -17,5 +17,5 @@ public interface IKeyDetector
     /// <summary>
     /// Detects key from pre-loaded mono samples.
     /// </summary>
-    Task<KeyDetectionResult> DetectKeyAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null);
+    Task<KeyDetectionResult> DetectKeyAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, CancellationToken cancellationToken = default);
 }

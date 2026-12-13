@@ -46,8 +46,14 @@ public class MainViewModelTests : IDisposable
     private async Task AnalyzeAsync()
     {
         _vm.AnalyzeCommand.Execute(null);
+        await WaitUntilIdleAsync();
+    }
+
+    private async Task WaitUntilIdleAsync()
+    {
         for (int i = 0; i < 200 && _vm.IsAnalyzingInProgress; i++) await Task.Delay(10);
         Assert.False(_vm.IsAnalyzingInProgress);
+        await Task.Delay(20); // el comando se libera justo después
     }
 
     private async Task LoadAndAnalyzeAsync()
@@ -149,6 +155,55 @@ public class MainViewModelTests : IDisposable
         await AnalyzeAsync();
         AssertSinResultados();
         Assert.Equal("Normal", _vm.StatusState);
+        Assert.Equal("Análisis cancelado.", _vm.StatusText);
+    }
+
+    [Fact]
+    public async Task CancelarDuranteElAnalisis_AvisaYVuelveAEstadoLimpio()
+    {
+        await LoadAndAnalyzeAsync();
+        _orchestrator.BlockUntilCancelled = true;
+        _vm.AnalyzeCommand.Execute(null);
+        Assert.True(_vm.IsAnalyzingInProgress);
+
+        var stages = new List<string>();
+        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.AnalysisStageText)) stages.Add(_vm.AnalysisStageText); };
+        _vm.CancelAnalysisCommand.Execute(null);
+        await WaitUntilIdleAsync();
+
+        Assert.Contains(stages, s => s.Contains("CANCELANDO"));
+        AssertSinResultados();
+        Assert.Equal("Análisis cancelado.", _vm.StatusText);
+        Assert.Equal("Normal", _vm.StatusState);
+        Assert.Equal(0, _vm.AnalysisProgress);
+        Assert.Equal("", _vm.AnalysisStageText);
+        Assert.True(_vm.IsAnalyzeButtonEnabled);
+        Assert.False(_vm.IsAnalysisProgressVisible);
+
+        // y se puede volver a analizar el mismo archivo
+        _orchestrator.BlockUntilCancelled = false;
+        await AnalyzeAsync();
+        Assert.True(_vm.HasAnalysisResults);
+    }
+
+    [Fact]
+    public async Task CancelarConArchivoEnCola_AnalizaElSiguiente()
+    {
+        _orchestrator.Result = () => FullReport();
+        _orchestrator.BlockUntilCancelled = true;
+        _vm.LoadAudioFile(_wav);
+        _vm.AnalyzeCommand.Execute(null);
+        var enCola = Path.Combine(Path.GetTempPath(), "en-cola.wav");
+        _vm.LoadAudioFile(enCola);
+
+        _orchestrator.BlockUntilCancelled = false; // solo se bloquea el análisis en curso
+        _vm.CancelAnalysisCommand.Execute(null);
+        await WaitUntilIdleAsync();
+
+        Assert.Equal(new[] { _wav, enCola }, _orchestrator.Analyzed);
+        Assert.Equal(enCola, _vm.FilePath);
+        Assert.True(_vm.HasAnalysisResults);
+        Assert.Equal("¡Análisis completo!", _vm.StatusText);
     }
 
     [Fact]
@@ -209,11 +264,14 @@ public class MainViewModelTests : IDisposable
     private class FakeOrchestrator : IAnalysisOrchestrator
     {
         public Func<AudioAnalysisReport> Result { get; set; } = () => new AudioAnalysisReport();
-        public Task<AudioAnalysisReport> RunAnalysisAsync(string filePath, BpmRangeProfile bpmProfile,
+        public bool BlockUntilCancelled { get; set; }
+        public List<string> Analyzed { get; } = new();
+        public async Task<AudioAnalysisReport> RunAnalysisAsync(string filePath, BpmRangeProfile bpmProfile,
             Action<double, string> progressCallback, CancellationToken cancellationToken = default)
         {
-            try { return Task.FromResult(Result()); }
-            catch (Exception ex) { return Task.FromException<AudioAnalysisReport>(ex); }
+            Analyzed.Add(filePath);
+            if (BlockUntilCancelled) await Task.Delay(Timeout.Infinite, cancellationToken);
+            return Result();
         }
     }
 

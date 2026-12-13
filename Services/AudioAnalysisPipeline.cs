@@ -29,9 +29,12 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
         _audioProvider = audioProvider ?? new AudioDataProvider();
     }
 
-    public async Task<AudioAnalysisReport> AnalyzeAudioAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto)
+    public async Task<AudioAnalysisReport> AnalyzeAudioAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var report = new AudioAnalysisReport();
+        Task fileTasks = Task.CompletedTask;
 
         try
         {
@@ -60,11 +63,12 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
             var loudnessProgress = new Progress<int>(p => { currentLoudProg = p; UpdateOverallProgress(); });
 
             // BPM and Loudness only need the filePath
-            var bpmTask = _bpmDetector.DetectFullAnalysisAsync(filePath, bpmProgress, profile);
-            var loudnessTask = _loudnessAnalyzer.AnalyzeAsync(filePath, loudnessProgress);
+            var bpmTask = _bpmDetector.DetectFullAnalysisAsync(filePath, bpmProgress, profile, cancellationToken);
+            var loudnessTask = _loudnessAnalyzer.AnalyzeAsync(filePath, loudnessProgress, cancellationToken);
+            fileTasks = Task.WhenAll(bpmTask, loudnessTask);
 
             // Audio loading task (needed for Key and Waveform)
-            var audioLoadTask = Task.Run(() => _audioProvider.LoadMono(filePath));
+            var audioLoadTask = Task.Run(() => _audioProvider.LoadMono(filePath, cancellationToken), cancellationToken);
 
             // Wait for audio loading to start Key and Waveform analysis
             var (monoSamples, sampleRate) = await audioLoadTask;
@@ -73,8 +77,8 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
             var keyProgress = new Progress<int>(p => { currentKeyProg = p; UpdateOverallProgress(); });
             var waveformProgress = new Progress<int>(p => { currentWaveProg = p; UpdateOverallProgress(); });
 
-            var keyTask = _keyDetector.DetectKeyAsync(monoSamples, sampleRate, keyProgress);
-            var waveformTask = _waveformAnalyzer.AnalyzeAsync(monoSamples, sampleRate, null, waveformProgress);
+            var keyTask = _keyDetector.DetectKeyAsync(monoSamples, sampleRate, keyProgress, cancellationToken);
+            var waveformTask = _waveformAnalyzer.AnalyzeAsync(monoSamples, sampleRate, null, waveformProgress, cancellationToken);
 
             BpmAnalysisResult? bpmResult = null;
             KeyDetectionResult? keyResult = null;
@@ -94,6 +98,9 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
 
             try { loudness = await loudnessTask; }
             catch (Exception ex) { LoggerService.Log($"AudioAnalysisPipeline - Loudness analysis failed: {ex.Message}"); }
+
+            // Las cuatro etapas ya han terminado: nada sigue trabajando en segundo plano
+            cancellationToken.ThrowIfCancellationRequested();
 
             progress?.Report(90);
 
@@ -133,6 +140,15 @@ public class AudioAnalysisPipeline : IAudioAnalysisPipeline
 
             LoggerService.Log($"AudioAnalysisPipeline - Analysis complete: BPM={report.Bpm}/{report.AlternativeBpm}, Key={report.Key}/{report.Mode}, Valid={report.IsValid}");
             progress?.Report(100);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Si se canceló durante la decodificación, BPM y loudness aún están cerrando sus procesos
+            try { await fileTasks; }
+            catch (Exception ex) { LoggerService.Log($"AudioAnalysisPipeline - Stage stopped: {ex.Message}"); }
+
+            LoggerService.Log("AudioAnalysisPipeline - Analysis cancelled");
+            throw;
         }
         catch (Exception ex)
         {

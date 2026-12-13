@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using AudioAnalyzer.Interfaces;
 using AudioAnalyzer.Models;
@@ -39,7 +40,7 @@ public class AudioAnalysisPipelineTests
         public double ExpectedAltBpm { get; set; } = 62.0;
         public bool ShouldThrow { get; set; } = false;
 
-        public Task<BpmAnalysisResult?> DetectFullAnalysisAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto)
+        public Task<BpmAnalysisResult?> DetectFullAnalysisAsync(string filePath, IProgress<int>? progress = null, BpmRangeProfile profile = BpmRangeProfile.Auto, CancellationToken cancellationToken = default)
         {
             if (ShouldThrow) 
                 return Task.FromException<BpmAnalysisResult?>(new InvalidOperationException("Simulated BPM detection failure"));
@@ -82,7 +83,7 @@ public class AudioAnalysisPipelineTests
             return Task.FromResult(new KeyDetectionResult(ExpectedKey, ExpectedConfidence, 1.5, ExpectedAltKey));
         }
 
-        public Task<KeyDetectionResult> DetectKeyAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null)
+        public Task<KeyDetectionResult> DetectKeyAsync(float[] monoSamples, int sampleRate, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
         {
             if (ShouldThrow) throw new InvalidOperationException("Simulated Key detection failure");
             ReceivedSampleRate = sampleRate;
@@ -103,7 +104,7 @@ public class AudioAnalysisPipelineTests
         public bool ShouldThrow { get; set; } = false;
         public int ReceivedSampleRate { get; private set; }
 
-        public Task<WaveformData> AnalyzeAsync(float[] monoSamples, int sampleRate, double? globalBpm = null, IProgress<int>? progress = null)
+        public Task<WaveformData> AnalyzeAsync(float[] monoSamples, int sampleRate, double? globalBpm = null, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
         {
             if (ShouldThrow) throw new InvalidOperationException("Simulated Waveform analysis failure");
             ReceivedSampleRate = sampleRate;
@@ -133,7 +134,7 @@ public class AudioAnalysisPipelineTests
         public bool ShouldThrow { get; set; } = false;
         public double ExpectedLufs { get; set; } = -14.2;
 
-        public Task<LoudnessResult> AnalyzeAsync(string filePath, IProgress<int>? progress = null)
+        public Task<LoudnessResult> AnalyzeAsync(string filePath, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
         {
             if (ShouldThrow) 
                 return Task.FromException<LoudnessResult>(new InvalidOperationException("Simulated Loudness analysis failure"));

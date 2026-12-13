@@ -17,7 +17,7 @@ public class EssentiaWrapper
         _dependencyService = dependencyService;
     }
 
-    public async Task<BpmAnalysisResult?> AnalyzeAsync(string audioFilePath)
+    public async Task<BpmAnalysisResult?> AnalyzeAsync(string audioFilePath, CancellationToken cancellationToken = default)
     {
         if (!_dependencyService.IsEssentiaAvailable())
         {
@@ -46,7 +46,7 @@ public class EssentiaWrapper
             var outputTask = process.StandardOutput.ReadToEndAsync();
             var errorTask = process.StandardError.ReadToEndAsync();
 
-            await process.WaitForExitAsync();
+            await process.WaitForExitOrKillAsync(Timeout.InfiniteTimeSpan, cancellationToken);
 
             if (process.ExitCode != 0)
             {
@@ -63,6 +63,10 @@ public class EssentiaWrapper
 
             var jsonContent = await File.ReadAllTextAsync(tempOutputPath);
             return ParseEssentiaOutput(jsonContent);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

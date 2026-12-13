@@ -31,6 +31,9 @@ public class AnalysisOrchestrator : IAnalysisOrchestrator
     {
         var progressReporter = new Progress<int>(p =>
         {
+            // Progress<T> avisa en diferido: un avance tardío no debe pisar el estado ya limpio
+            if (cancellationToken.IsCancellationRequested) return;
+
             var pCapped = Math.Min(p, 99);
             string stage = pCapped switch
             {
@@ -42,6 +45,6 @@ public class AnalysisOrchestrator : IAnalysisOrchestrator
         });
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await _pipeline.AnalyzeAudioAsync(filePath, progressReporter, bpmProfile);
+        return await _pipeline.AnalyzeAudioAsync(filePath, progressReporter, bpmProfile, cancellationToken);
     }
 }

@@ -17,7 +17,7 @@ public sealed class AudioDataProvider
     /// Loads an audio file and converts it to mono float[] samples.
     /// This should be called ONCE per analysis, and the result shared across all services.
     /// </summary>
-    public (float[] MonoSamples, int SampleRate) LoadMono(string filePath)
+    public (float[] MonoSamples, int SampleRate) LoadMono(string filePath, CancellationToken cancellationToken = default)
     {
         var (sampleProvider, waveStream) = AudioReaderFactory.CreateReader(filePath);
         using (waveStream)
@@ -37,6 +37,8 @@ public sealed class AudioDataProvider
                 int read;
                 while ((read = sampleProvider.Read(buffer, 0, buffer.Length)) > 0)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     if (channels == 1)
                     {
                         for (int i = 0; i < read; i++)
